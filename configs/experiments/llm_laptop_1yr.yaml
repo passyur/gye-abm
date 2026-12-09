@@ -1,0 +1,34 @@
+# M6 acceptance: a 1-year run with a local model through Ollama on a laptop.
+#   uv run gye-run -c configs/experiments/llm_laptop_1yr.yaml --out runs/llm
+# Run it twice: the second run is served from cache/llm.sqlite (0 model calls).
+# Small world (same as the test fixture) so a laptop finishes in minutes.
+seed: 0
+weather: dry
+time:
+  years: 1
+landscape:
+  rows: 80
+  cols: 80
+  n_residences: 120
+  n_lodging: 6
+  n_campsites: 12
+event:
+  ignitions_per_season: 1
+  ignition_min_dist_cells: 8
+  ignition_max_dist_cells: 20
+  smoke_radius: 25
+warnings:
+  ready_dist: 30
+  set_dist: 18
+  go_dist: 10
+land_manager:
+  cells_per_year: 60
+backend:
+  name: llm
+  llm:
+    base_url: http://localhost:11434/v1
+    model: qwen3:30b-a3b   # [PLACEHOLDER] also tested: qwen3:4b (-o backend.llm.model=qwen3:4b)
+    quantization: Q4_K_M
+    concurrency: 8
+output:
+  decision_log: all
