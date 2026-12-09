@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from gye_abm.config import load_config
+from gye_abm.world.fire import BURNING, UNBURNED, CAFireModel, mitigation_multiplier
+from gye_abm.world.landscape import FUEL, generate_landscape
+from gye_abm.world.render import simulate_frames, write_gif
+from tests.conftest import SMALL, small_config
+
+TEMPLATES = ["valley_town", "resort_corridor", "park_edge_campground"]
+
+
+@pytest.mark.parametrize("template", TEMPLATES)
+def test_same_seed_same_landscape(template: str) -> None:
+    cfg = small_config(f"landscape.template={template}")
+    a = generate_landscape(cfg.landscape, cfg.fire, seed=5)
+    b = generate_landscape(cfg.landscape, cfg.fire, seed=5)
+    c = generate_landscape(cfg.landscape, cfg.fire, seed=6)
+    assert a.fingerprint() == b.fingerprint()
+    assert a.fingerprint() != c.fingerprint()
+
+
+@pytest.mark.parametrize("template", TEMPLATES)
+@pytest.mark.parametrize("n_exits", [1, 2, 3])
+def test_road_network_reaches_exits_on_edges(template: str, n_exits: int) -> None:
+    cfg = load_config(overrides=[f"landscape.template={template}", f"landscape.n_exits={n_exits}"])
+    land = generate_landscape(cfg.landscape, cfg.fire, seed=0)
+    roads = land.roads
+    R, C = land.shape
+    assert len(roads.exits) == n_exits
+    for e in roads.exits:
+        r, c = roads.rc(e)
+        assert r in (0, R - 1) or c in (0, C - 1)
+    # every structure reaches an exit by road
+    for r, c in land.struct_rc[:: max(1, land.n_structures // 25)]:
+        start = int(roads.nearest_node[r * C + c])
+        assert roads.path_to(start, roads.nearest_exit(start))
+    kinds = {k for *_, k in roads.graph.edges(data="kind")}
+    assert "highway" in kinds
+    assert land.n_structures == cfg.landscape.n_residences + cfg.landscape.n_lodging
+
+
+def test_landscape_has_gye_structure() -> None:
+    cfg = load_config()
+    land = generate_landscape(cfg.landscape, cfg.fire, seed=0)
+    assert (land.owner == 0).mean() > 0.6  # mostly federal
+    forest = np.isin(land.fuel, [FUEL["lodgepole"], FUEL["mixed_conifer"]]).mean()
+    assert forest > 0.5
+    assert np.isin(land.fuel, [FUEL["grass"], FUEL["sagebrush"]]).any()
+
+
+def _fire(cfg, land, seed: int, ignition=None):  # type: ignore[no-untyped-def]
+    fm = CAFireModel(land.fuel, land.elevation, land.cell_size_m, cfg.fire, road=land.road)
+    w = cfg.weather_preset
+    recept = fm.receptivity(fm.moisture_factor(land.moisture_offset, w))
+    ign = ignition or (int(land.struct_rc[0, 0]) + 12, int(land.struct_rc[0, 1]) - 12)
+    st = fm.new_state(np.array([ign]), recept, w, np.random.default_rng(seed), wind_dir_deg=45.0)
+    for _ in range(60):
+        fm.step(st)
+    return st
+
+
+def test_same_seed_identical_fire_perimeter() -> None:
+    cfg = small_config("weather=dry")
+    land = generate_landscape(cfg.landscape, cfg.fire, seed=1)
+    a, b, c = _fire(cfg, land, 11), _fire(cfg, land, 11), _fire(cfg, land, 12)
+    assert np.array_equal(a.status, b.status)
+    assert np.array_equal(a.ignited_at, b.ignited_at)
+    assert not np.array_equal(a.status, c.status)
+
+
+def test_fire_random_field_consumption_is_state_independent() -> None:
+    """Spread draws are fixed-shape, so the stream advances identically no matter
+    what burns. This is what keeps fires comparable across backends and policies."""
+    cfg = small_config("weather=dry")
+    land = generate_landscape(cfg.landscape, cfg.fire, seed=1)
+    fm = CAFireModel(land.fuel, land.elevation, land.cell_size_m, cfg.fire, road=land.road)
+    w = cfg.weather_preset
+    recept = fm.receptivity(fm.moisture_factor(land.moisture_offset, w))
+    s1 = fm.new_state(np.array([[40, 40]]), recept, w, np.random.default_rng(3), wind_dir_deg=0.0)
+    s2 = fm.new_state(
+        np.array([[5, 5]]), recept * 0.2, w, np.random.default_rng(3), wind_dir_deg=0.0
+    )
+    for _ in range(5):
+        fm.step(s1)
+        fm.step(s2)
+    assert s1.rng.random() == s2.rng.random()
+
+
+def test_mitigation_lowers_spread_into_structure_cell() -> None:
+    """One burning neighbour next to a structure: ignition frequency of the
+    structure cell must drop with defensible space and drop further when hardened."""
+    cfg = small_config("weather=dry", "fire.ember_p=0")
+    land = generate_landscape(cfg.landscape, cfg.fire, seed=2)
+    fm = CAFireModel(land.fuel, land.elevation, land.cell_size_m, cfg.fire, road=land.road)
+    w = cfg.weather_preset
+    s = 0
+    r, c = (int(x) for x in land.struct_rc[s])
+    n = land.n_structures
+    rates = {}
+    for label, ds, hard in [
+        ("none", 0, False),
+        ("basic", 1, False),
+        ("full", 2, False),
+        ("full+hard", 2, True),
+    ]:
+        ds_arr = np.zeros(n, np.int8)
+        ds_arr[s] = ds
+        h = np.zeros(n, bool)
+        h[s] = hard
+        mit = mitigation_multiplier(land.shape, land.struct_rc, ds_arr, h, cfg.fire)
+        recept = fm.receptivity(fm.moisture_factor(land.moisture_offset, w), mit)
+        hits = 0
+        trials = 600
+        g = np.random.default_rng(0)
+        for _ in range(trials):
+            st = fm.new_state(np.empty((0, 2)), recept, w, g, wind_dir_deg=180.0)
+            st.status[r - 1, c] = BURNING  # burning cell directly north, wind blowing south
+            st.burn_left[r - 1, c] = 1
+            st.substeps = 1
+            fm.step(st)
+            hits += int(st.status[r, c] != UNBURNED)
+        rates[label] = hits / trials
+    assert rates["none"] > rates["basic"] > rates["full"] > rates["full+hard"]
+    assert rates["none"] > 0.15
+
+
+def test_fire_gif_renders(tmp_path: Path) -> None:
+    cfg = load_config(overrides=[*SMALL, "weather=dry", "event.max_ticks=20"])
+    land, frames = simulate_frames(cfg)
+    out = write_gif(tmp_path / "fire.gif", land, frames, scale=1)
+    assert out.exists() and out.stat().st_size > 1000
+    assert len(frames) > 1 and (frames[-1] != 0).sum() > (frames[0] != 0).sum()
