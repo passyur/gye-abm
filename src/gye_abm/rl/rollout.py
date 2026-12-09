@@ -1,0 +1,211 @@
+"""Rollouts: play one episode of :class:`GYEParallelEnv` with fixed policies and
+turn each household's decisions into PPO training samples.
+
+Numpy only, so rollout workers never import torch.
+
+Discounting is by elapsed time (a semi-Markov decision process): between two
+decisions ``dt`` years apart the discount is ``gamma_year ** dt``. A decision
+during a fire is minutes from the next, a yearly decision months from it. GAE's
+lambda is applied per decision.
+
+Each decision's reward is everything the model charged that household until its
+next decision (or until it left). A tourist whose season ends finishes with value
+0. Truncated households (moved, turnover, or still present when the run ends)
+bootstrap from the critic's value of what they would see next year.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+
+from gye_abm.config import Config
+from gye_abm.render.rl_features import IDLE_ACTION, N_ACTIONS
+from gye_abm.rl.env import GYEParallelEnv
+from gye_abm.rl.policy import TYPES, PolicySet
+
+SUMMARY_KEYS = (
+    "reward_total",
+    "reward_structure",
+    "reward_harm",
+    "reward_mitigation",
+    "reward_evacuation",
+    "reward_premium",
+    "reward_move",
+    "reward_risk",
+    "reward_per_household_year",
+    "harm_proxy",
+    "structures_destroyed",
+    "ds_share_final",
+)
+
+
+@dataclass
+class _Step:
+    x: np.ndarray
+    m: np.ndarray
+    a: int
+    logp: float
+    v: float
+    t: float
+    r: float = 0.0
+
+
+@dataclass
+class _Traj:
+    agent_type: str
+    steps: list[_Step] = field(default_factory=list)
+    end_value: float = 0.0  # 0 if the agent left; critic bootstrap if truncated
+    end_time: float | None = None
+
+
+@dataclass
+class Samples:
+    """Training arrays for one agent type."""
+
+    x: np.ndarray
+    m: np.ndarray
+    a: np.ndarray
+    logp: np.ndarray
+    adv: np.ndarray
+    ret: np.ndarray
+
+    @classmethod
+    def empty(cls, n_features: int) -> Samples:
+        return cls(
+            np.zeros((0, n_features), np.float32),
+            np.zeros((0, N_ACTIONS), np.int8),
+            np.zeros(0, np.int64),
+            np.zeros(0, np.float32),
+            np.zeros(0, np.float32),
+            np.zeros(0, np.float32),
+        )
+
+    @staticmethod
+    def concat(parts: list[Samples]) -> Samples:
+        return Samples(*(np.concatenate([getattr(p, f) for p in parts]) for f in Samples.FIELDS))
+
+    FIELDS = ("x", "m", "a", "logp", "adv", "ret")
+
+
+def gae(
+    rewards: np.ndarray,
+    values: np.ndarray,
+    times: np.ndarray,
+    end_value: float,
+    end_time: float | None,
+    gamma_year: float,
+    lam: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Advantages and returns for one trajectory with time-based discounting."""
+    k = len(rewards)
+    adv = np.zeros(k, np.float64)
+    nxt_t = np.append(times[1:], end_time if end_time is not None else times[-1])
+    nxt_v = np.append(values[1:], end_value)
+    disc = gamma_year ** np.maximum(nxt_t - times, 0.0)
+    delta = rewards + disc * nxt_v - values
+    acc = 0.0
+    for i in range(k - 1, -1, -1):
+        acc = delta[i] + (disc[i] * lam * acc if i < k - 1 else 0.0)
+        adv[i] = acc
+    return adv, adv + values
+
+
+def run_episode(
+    cfg: Config,
+    policies: PolicySet,
+    *,
+    years: int,
+    world_seed: int,
+    sample_seed: int,
+    gamma_year: float,
+    lam: float,
+    reward_scale: float,
+) -> tuple[dict[str, Samples], dict[str, Any]]:
+    env = GYEParallelEnv(cfg, years=years)
+    rng = np.random.default_rng(sample_seed)
+    trajs: dict[str, _Traj] = {}
+    dropped = 0.0
+    n_decisions = 0
+    obs, infos = env.reset(seed=world_seed)
+    while env.agents:
+        actions = dict.fromkeys(env.agents, IDLE_ACTION)
+        by_type: dict[str, list[str]] = defaultdict(list)
+        for n in env.deciding:
+            by_type[infos[n]["agent_type"]].append(n)
+        for t, names in by_type.items():
+            X = np.stack([obs[n]["observation"] for n in names])
+            M = np.stack([obs[n]["action_mask"] for n in names])
+            G = rng.gumbel(size=(len(names), N_ACTIONS))
+            a, lp, _ = policies.act(t, X, M, G)
+            v = policies[t].value(X)
+            for j, n in enumerate(names):
+                tr = trajs.setdefault(n, _Traj(t))
+                tr.steps.append(
+                    _Step(X[j], M[j], int(a[j]), float(lp[j]), float(v[j]), infos[n]["time"])
+                )
+                actions[n] = int(a[j])
+            n_decisions += len(names)
+        obs, rewards, _, truncs, infos = env.step(actions)
+        for n, r in rewards.items():
+            if r == 0.0:
+                continue
+            open_tr = trajs.get(n)
+            if open_tr is None or not open_tr.steps:
+                dropped += r  # charged before the agent's first decision
+            else:
+                open_tr.steps[-1].r += r / reward_scale
+        for n, done in truncs.items():
+            if done and n in trajs:
+                kind = infos[n]["agent_type"]
+                trajs[n].end_value = float(policies[kind].value(obs[n]["observation"][None])[0])
+                trajs[n].end_time = infos[n]["time"]
+
+    parts: dict[str, list[Samples]] = defaultdict(list)
+    for tr in trajs.values():
+        s = tr.steps
+        rew = np.array([x.r for x in s])
+        val = np.array([x.v for x in s])
+        tim = np.array([x.t for x in s])
+        adv, ret = gae(rew, val, tim, tr.end_value, tr.end_time, gamma_year, lam)
+        parts[tr.agent_type].append(
+            Samples(
+                np.stack([x.x for x in s]),
+                np.stack([x.m for x in s]),
+                np.array([x.a for x in s], np.int64),
+                np.array([x.logp for x in s], np.float32),
+                adv.astype(np.float32),
+                ret.astype(np.float32),
+            )
+        )
+    nf = int(next(iter(obs.values()))["observation"].shape[0]) if obs else 0
+    out = {t: Samples.concat(parts[t]) if parts[t] else Samples.empty(nf) for t in TYPES}
+    summary = env.model.recorder.summary()
+    stats: dict[str, Any] = {k: summary.get(k) for k in SUMMARY_KEYS}
+    stats.update(
+        world_seed=world_seed,
+        decisions=n_decisions,
+        dropped_reward=dropped,
+        unassigned_reward=env.unassigned_reward,
+    )
+    env.close()
+    return out, stats
+
+
+def rollout_worker(job: dict[str, Any]) -> tuple[dict[str, Samples], dict[str, Any]]:
+    """Process-pool entry point: rebuild config and policy, play one episode."""
+    cfg = Config.model_validate(job["cfg"])
+    pols = PolicySet.from_arrays(job["arrays"], tuple(job["hidden"]), {})
+    return run_episode(
+        cfg,
+        pols,
+        years=job["years"],
+        world_seed=job["world_seed"],
+        sample_seed=job["sample_seed"],
+        gamma_year=job["gamma_year"],
+        lam=job["lam"],
+        reward_scale=job["reward_scale"],
+    )

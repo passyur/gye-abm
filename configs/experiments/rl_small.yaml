@@ -1,0 +1,30 @@
+# M7: the world the RL policy is trained and evaluated in.
+# Same small world as the LLM pilot (llm_laptop_1yr.yaml): 120 homes, one fire a
+# dry season. Training episodes use other seeds (configs/train/ppo_small.yaml).
+#   uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
+# RL is a normative benchmark: optimal under the reward, not a model of behavior.
+seed: 101
+weather: dry
+time:
+  years: 10
+landscape:
+  rows: 80
+  cols: 80
+  n_residences: 120
+  n_lodging: 6
+  n_campsites: 12
+event:
+  ignitions_per_season: 1
+  ignition_min_dist_cells: 8
+  ignition_max_dist_cells: 20
+  smoke_radius: 25
+warnings:
+  ready_dist: 30
+  set_dist: 18
+  go_dist: 10
+land_manager:
+  cells_per_year: 60
+backend:
+  name: rl
+  rl:
+    model_dir: models/rl/rl_small_s0

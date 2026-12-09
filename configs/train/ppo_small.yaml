@@ -1,0 +1,26 @@
+# M7: PPO for the RL backend (train/train_rl.py). One policy per agent type.
+# Values marked [PLACEHOLDER] in gye_abm.rl.ppo.PPOConfig are untuned defaults.
+name: rl_small
+env_configs: [configs/experiments/rl_small.yaml]
+train_years: 5
+iterations: 300
+episodes_per_iter: 16
+workers: 8
+hidden: [64, 64]
+lr: 0.001
+clip: 0.2
+epochs: 4
+minibatch: 4096
+ent_coef: 0.01
+vf_coef: 0.5
+max_grad_norm: 0.5
+target_kl: 0.03
+gamma_year: 0.97
+gae_lambda: 0.95
+reward_scale: 100000.0
+world_seed_base: 1000000
+checkpoint_every: 50
+# evaluation (analysis/rl_eval.py): seeds never used in training
+eval_seeds: [101, 102, 103, 104, 105]
+eval_years: 10
+train_seeds: [0, 1, 2]
