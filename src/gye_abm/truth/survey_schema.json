@@ -1,0 +1,413 @@
+{
+  "title": "GYE wildfire survey schema",
+  "version": "1.0.0",
+  "tables": {
+    "respondents": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "tenure": {
+          "enum": [
+            "own",
+            "rent",
+            "second_home",
+            "visitor"
+          ],
+          "title": "Tenure",
+          "type": "string"
+        },
+        "years_in_area": {
+          "minimum": 0,
+          "title": "Years In Area",
+          "type": "number"
+        },
+        "prior_fire_exp": {
+          "title": "Prior Fire Exp",
+          "type": "boolean"
+        },
+        "income_band": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Income Band",
+          "type": "integer"
+        },
+        "hh_size": {
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Hh Size",
+          "type": "integer"
+        },
+        "mobility_limit": {
+          "title": "Mobility Limit",
+          "type": "boolean"
+        },
+        "risk_perception_1to5": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Risk Perception 1To5",
+          "type": "integer"
+        },
+        "insured": {
+          "title": "Insured",
+          "type": "boolean"
+        },
+        "has_vehicle": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Has Vehicle"
+        },
+        "familiarity_1to5": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Familiarity 1To5"
+        }
+      },
+      "required": [
+        "id",
+        "tenure",
+        "years_in_area",
+        "prior_fire_exp",
+        "income_band",
+        "hh_size",
+        "mobility_limit",
+        "risk_perception_1to5",
+        "insured"
+      ],
+      "title": "RespondentRow",
+      "type": "object"
+    },
+    "mitigation_actions": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "action": {
+          "enum": [
+            "ds_basic",
+            "ds_full",
+            "harden",
+            "go_bag",
+            "ask_landlord"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "taken": {
+          "title": "Taken",
+          "type": "boolean"
+        },
+        "year": {
+          "title": "Year",
+          "type": "integer"
+        },
+        "neighbors_mitigated_pct": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Neighbors Mitigated Pct"
+        },
+        "subsidy_pct": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subsidy Pct"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Usd"
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "taken",
+        "year"
+      ],
+      "title": "MitigationActionRow",
+      "type": "object"
+    },
+    "vignettes": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "vignette_id": {
+          "minimum": 0,
+          "title": "Vignette Id",
+          "type": "integer"
+        },
+        "warning_level": {
+          "enum": [
+            "none",
+            "ready",
+            "set",
+            "go"
+          ],
+          "title": "Warning Level",
+          "type": "string"
+        },
+        "cues": {
+          "enum": [
+            "none",
+            "smoke",
+            "flames"
+          ],
+          "title": "Cues",
+          "type": "string"
+        },
+        "neighbors_left_pct": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Neighbors Left Pct",
+          "type": "number"
+        },
+        "choice": {
+          "enum": [
+            "prepare",
+            "evacuate_official",
+            "evacuate_own",
+            "wait_and_see",
+            "defend",
+            "shelter_in_place",
+            "leave_early"
+          ],
+          "title": "Choice",
+          "type": "string"
+        },
+        "stated_delay_min": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stated Delay Min"
+        },
+        "delay_censored": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delay Censored"
+        }
+      },
+      "required": [
+        "id",
+        "vignette_id",
+        "warning_level",
+        "cues",
+        "neighbors_left_pct",
+        "choice"
+      ],
+      "title": "VignetteRow",
+      "type": "object"
+    },
+    "event_logs": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "agent_id": {
+          "title": "Agent Id",
+          "type": "integer"
+        },
+        "agent_type": {
+          "enum": [
+            "homeowner",
+            "renter",
+            "second_home",
+            "tourist"
+          ],
+          "title": "Agent Type",
+          "type": "string"
+        },
+        "year": {
+          "minimum": 0,
+          "title": "Year",
+          "type": "integer"
+        },
+        "event": {
+          "minimum": 0,
+          "title": "Event",
+          "type": "integer"
+        },
+        "tick": {
+          "minimum": 0,
+          "title": "Tick",
+          "type": "integer"
+        },
+        "warning_level": {
+          "enum": [
+            "none",
+            "ready",
+            "set",
+            "go"
+          ],
+          "title": "Warning Level",
+          "type": "string"
+        },
+        "smoke_visible": {
+          "title": "Smoke Visible",
+          "type": "boolean"
+        },
+        "flames_visible": {
+          "title": "Flames Visible",
+          "type": "boolean"
+        },
+        "dist_to_fire": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dist To Fire"
+        },
+        "neighbors_left_pct": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Neighbors Left Pct",
+          "type": "number"
+        },
+        "prior_fire_exp": {
+          "title": "Prior Fire Exp",
+          "type": "boolean"
+        },
+        "risk_perception": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Risk Perception",
+          "type": "number"
+        },
+        "action": {
+          "enum": [
+            "prepare",
+            "evacuate_official",
+            "evacuate_own",
+            "wait_and_see",
+            "defend",
+            "shelter_in_place",
+            "leave_early"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "safe",
+            "caught",
+            "entrapped",
+            "stayed",
+            "on_road"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "agent_id",
+        "agent_type",
+        "year",
+        "event",
+        "tick",
+        "warning_level",
+        "smoke_visible",
+        "flames_visible",
+        "neighbors_left_pct",
+        "prior_fire_exp",
+        "risk_perception",
+        "action",
+        "outcome"
+      ],
+      "title": "EventLogRow",
+      "type": "object"
+    }
+  },
+  "keys": {
+    "respondents": [
+      "id"
+    ],
+    "mitigation_actions": [
+      "id",
+      "action",
+      "year"
+    ],
+    "vignettes": [
+      "id",
+      "vignette_id"
+    ],
+    "event_logs": [
+      "run_id",
+      "agent_id",
+      "year",
+      "event",
+      "tick"
+    ]
+  }
+}
