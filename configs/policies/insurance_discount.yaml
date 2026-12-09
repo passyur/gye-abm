@@ -1,0 +1,5 @@
+# Insurance discount for mitigation. Expected: more mitigation by insured owners.
+policy:
+  name: insurance_discount
+  insurance:
+    discount: 0.3         # [PLACEHOLDER]

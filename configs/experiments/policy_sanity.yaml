@@ -1,0 +1,12 @@
+# Scenario for the M3 policy sanity check: every season has one fire that
+# starts close enough to threaten town, so warning policies have something to act on.
+weather: dry
+time:
+  years: 8
+event:
+  ignitions_per_season: 1
+  ignition_min_dist_cells: 20
+  ignition_max_dist_cells: 40
+output:
+  decision_log: none
+  agent_snapshots: false

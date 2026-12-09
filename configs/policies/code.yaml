@@ -1,0 +1,7 @@
+# Defensible-space code. Expected: higher mitigation floor, less effect on renters.
+policy:
+  name: code
+  code:
+    required_ds: basic
+    enforcement_p: 0.3    # [PLACEHOLDER]
+    applies_to_rentals: false

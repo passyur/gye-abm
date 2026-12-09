@@ -1,0 +1,7 @@
+# Mitigation cost-share subsidy. Expected: more mitigation, especially at low income.
+policy:
+  name: subsidy
+  subsidy:
+    share: 0.5            # [PLACEHOLDER]
+    eligibility: owners   # owners | owners_and_landlords
+    income_cap_band: 5

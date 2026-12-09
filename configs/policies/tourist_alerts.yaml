@@ -1,0 +1,6 @@
+# Tourist-targeted alerts. Expected: tourist response closes in on residents'.
+policy:
+  name: tourist_alerts
+  tourist_alerts:
+    tourist_reach: 0.8       # [PLACEHOLDER] geofenced alerts
+    lodging_briefing: true

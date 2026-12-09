@@ -1,0 +1,6 @@
+# Earlier / wider warnings. Expected: earlier departures, fewer agents trapped.
+policy:
+  name: early_warning
+  warnings:
+    trigger_dist_mult: 1.5   # [PLACEHOLDER]
+    reach_add: {homeowner: 0.1, renter: 0.1, second_home: 0.1, tourist: 0.1}

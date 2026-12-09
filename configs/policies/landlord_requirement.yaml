@@ -1,0 +1,6 @@
+# Landlord mitigation requirement. Expected: closes the renter exposure gap.
+policy:
+  name: landlord_requirement
+  landlord:
+    share_covered: 0.6       # [PLACEHOLDER]
+    required_ds: basic

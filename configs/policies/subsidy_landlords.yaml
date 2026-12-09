@@ -1,0 +1,6 @@
+# Cost-share subsidy that landlords can also claim.
+policy:
+  name: subsidy_landlords
+  subsidy:
+    share: 0.5            # [PLACEHOLDER]
+    eligibility: owners_and_landlords
