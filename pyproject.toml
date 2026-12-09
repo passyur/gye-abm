@@ -1,0 +1,71 @@
+[project]
+name = "gye-abm"
+version = "0.1.0"
+description = "GYE wildfire adaptation ABM with swappable decision backends"
+authors = [
+    { name = "Jacob McGrath", email = "113722146+passyur@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "gymnasium>=1.4.0",
+    "httpx>=0.29.0",
+    "imageio>=2.38.2",
+    "matplotlib>=3.11.2",
+    "mesa>=3.0,<4",
+    "networkx>=3.7",
+    "numpy>=2.5.5",
+    "pettingzoo>=1.28.0",
+    "polars>=2.2.0",
+    "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.170.33",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261206",
+]
+rl = [
+    "torch>=2.15.0",
+]
+
+[project.scripts]
+gye-run = "gye_abm.run:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["runs", "analysis/figures"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "NPY", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["gye_abm"]
+mypy_path = "src"
+check_untyped_defs = true
+disallow_incomplete_defs = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra -m 'not slow'"
+markers = ["slow: long-running acceptance tests (run with `make test-slow`)"]
+
+[tool.uv]
+default-groups = ["dev", "rl"]

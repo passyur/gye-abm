@@ -1,0 +1,71 @@
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit recovery llm-demo train-rl rl-eval clean
+
+install:
+	uv sync
+
+test:
+	uv run pytest
+
+test-slow:
+	uv run pytest -m slow
+
+lint:
+	uv run ruff check src tests analysis fit train
+	uv run ruff format --check src tests analysis fit train
+
+typecheck:
+	uv run mypy
+
+check: lint typecheck test
+
+# Regenerate configs/base.yaml from the pydantic defaults.
+config:
+	uv run python -c "from gye_abm.config import dump_defaults_yaml; open('configs/base.yaml','w').write(dump_defaults_yaml())"
+
+# Regenerate the survey JSON Schema from the pydantic row models.
+schema:
+	uv run python -c "from gye_abm.truth.schema import write_json_schema; write_json_schema()"
+
+noop:
+	uv run gye-run --noop --out runs
+
+gif:
+	uv run python -m gye_abm.world.render --out analysis/figures/fire.gif
+
+run:
+	uv run gye-run -c configs/base.yaml --out runs
+
+sanity:
+	uv run python analysis/policy_sanity.py
+
+# M4 acceptance: every flipped stylized fact must be caught.
+planted:
+	uv run python analysis/planted_error.py --seeds 0 1 2 --mode flipped
+	uv run python analysis/planted_error.py --seeds 0 1 2 --mode off
+
+# Which stylized facts each backend reproduces on held-out respondents.
+facts:
+	uv run python analysis/stylized_facts.py --backends rules random
+
+# M5: fit the behavioral backend (MNL + GBT) on the truth's fit split.
+fit:
+	uv run python fit/fit_behavioral.py --seed 0
+
+# M5 acceptance: fitted MNL recovers truth signs on held-out respondents.
+recovery:
+	uv run python analysis/behavioral_recovery.py --seeds 0 1 2
+
+# M6: 1-year LLM run on a laptop (Ollama). Run twice: the second is served from cache.
+llm-demo:
+	uv run gye-run -c configs/experiments/llm_laptop_1yr.yaml --out runs/llm
+
+# M7: train the RL policy, one run per training seed (on HPC: hpc/train_rl.slurm).
+train-rl:
+	for s in 0 1 2; do uv run python train/train_rl.py -c configs/train/ppo_small.yaml --train-seed $$s; done
+
+# M7 acceptance: trained policies vs rules on held-out eval seeds, plus training-seed spread.
+rl-eval:
+	uv run python analysis/rl_eval.py -c configs/train/ppo_small.yaml
+
+clean:
+	rm -rf runs .pytest_cache .mypy_cache .ruff_cache

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+runs/
+analysis/figures/*.gif
+.DS_Store
+
+# fitted behavioral models: regenerate with `make fit` (MNL file is byte-reproducible)
+models/
+cache/
