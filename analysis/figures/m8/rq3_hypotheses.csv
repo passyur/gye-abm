@@ -1,0 +1,6 @@
+hypothesis,quantity,value,ci_lo,ci_hi,supported
+H1 rankings agree better than chance,Kendall's tau,-0.04761904761904762,-0.23809523809523814,0.5238095238095238,false
+H2 rankings are not the same,"confirmed reversals of 21 pairs, 95% intervals (same order: 8)",3.0,,,true
+H2 rankings are not the same,"confirmed reversals of 21 pairs, 99% intervals (same order: 8)",3.0,,,true
+H3 evacuation policies do better under rules,"early_warning: effect under rules minus behavioral, points",-4.388193771546592,-6.145201813556972,-2.6915688227492214,false
+H3 evacuation policies do better under rules,"tourist_alerts: effect under rules minus behavioral, points",0.1199171649576023,-1.8693010355706037,1.933465298552838,false

@@ -204,6 +204,8 @@ class PromptRenderer:
             bits.append("Someone in your group has limited mobility.")
         if not p.has_vehicle:
             bits.append("You do not have a vehicle.")
+        if self.cfg.persona_extra:
+            bits.append(self.cfg.persona_extra)
         return " ".join(bits)
 
     def memory(self, o: Observation) -> str:

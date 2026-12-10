@@ -1,0 +1,32 @@
+# RQ3 with LLM agents, for a GPU node (hpc/grid.slurm with hpc/vllm_server.slurm).
+# NOT run on the laptop: at ~1 s per decision it would take weeks. Same worlds and
+# seeds as the first seeds of main.yaml, so it joins that grid's comparisons.
+#   sbatch hpc/vllm_server.slurm
+#   GRID=configs/grids/llm.yaml VLLM_URL_FILE=logs/vllm_url.txt sbatch --array=0-63%16 hpc/grid.slurm
+name: llm
+configs: [configs/experiments/rl_small.yaml]
+overrides:
+  - output.agent_snapshots=false
+  - backend.name=llm
+  - backend.llm.concurrency=64
+policies:
+  - baseline
+  - subsidy
+  - subsidy_landlords
+  - code
+  - insurance_discount
+  - early_warning
+  - tourist_alerts
+  - landlord_requirement
+templates: [valley_town]
+weather: [dry]
+seeds: {start: 1001, n: 20}
+backends:
+  llm:          # [PLACEHOLDER] model: depends on the GPUs available
+    overrides: [backend.llm.model=Qwen/Qwen3-30B-A3B, backend.llm.quantization=none]
+  llm_no_persona:
+    overrides:
+      - backend.llm.model=Qwen/Qwen3-30B-A3B
+      - backend.llm.quantization=none
+      - backend.llm.prompt.persona=false
+tables: [outcomes, decisions]

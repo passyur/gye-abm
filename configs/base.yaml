@@ -467,7 +467,7 @@ policy:
     share_covered: 0.0
     required_ds: basic
 backend:
-  # Decision backend: rules | random | behavioral | llm | rl | rl_human.
+  # Decision backend: rules | random | behavioral | llm | rl | rl_human | oracle.
   name: rules
   rules:
     # [PLACEHOLDER] Threat boost from prior fire experience.
@@ -566,6 +566,8 @@ backend:
     prompt:
       # Describe the agent's attributes (off = no persona).
       persona: true
+      # Sentence added to every persona. Only for counterfactual bias probes (analysis/decision_quality.py); leave empty in runs.
+      persona_extra: ''
       # Shuffle the order of allowed actions per decision (agent RNG).
       shuffle_options: true
       # Template paraphrase 0-2, or -1 to draw one per decision (agent RNG).
@@ -589,6 +591,9 @@ backend:
     model_dir: models/rl/rl_human_k10000_s0
     # Where the behavioral model it was trained against lives now (null = the path recorded in training). Must be the same model version.
     anchor_dir: null
+  oracle:
+    # Backend that makes the yearly decisions, which the oracle does not.
+    base: rules
 reward:
   # [PLACEHOLDER] Dollar weight of one person caught in place or entrapped (harm proxy).
   harm_per_person: 1000000
@@ -613,6 +618,8 @@ output:
   agent_snapshots: true
   # Keep per-tick fire frames (for GIFs).
   fire_frames: false
+  # Replay every event with the clairvoyant oracle deciding and record each household's excess cost (regret.parquet). Roughly doubles run time.
+  oracle_regret: false
 truth:
   # [PLACEHOLDER] Synthetic respondents (test split must keep power).
   n_respondents: 4000

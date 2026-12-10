@@ -41,11 +41,16 @@ rl = [
 
 [project.scripts]
 gye-run = "gye_abm.run:main"
+gye-grid = "gye_abm.grid:main"
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
 extend-exclude = ["runs", "analysis/figures"]
+
+[tool.ruff.lint.per-file-ignores]
+"analysis/rq*.py" = ["E402"]  # notebooks: imports follow a path tweak
+"analysis/make_figures.py" = ["E402"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "NPY", "RUF"]

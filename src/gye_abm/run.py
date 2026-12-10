@@ -14,7 +14,9 @@ import json
 import logging
 import time
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from gye_abm.config import Config, load_config
 from gye_abm.manifest import build_manifest, write_manifest
@@ -43,8 +45,20 @@ def make_run_id(cfg: Config) -> str:
     )
 
 
-def run(cfg: Config, out_root: Path, *, noop: bool = False, run_id: str | None = None) -> Path:
-    """Run one simulation (or a no-op) and write outputs under ``out_root/run_id``."""
+def run(
+    cfg: Config,
+    out_root: Path,
+    *,
+    noop: bool = False,
+    run_id: str | None = None,
+    tables: Sequence[str] | None = None,
+    git: dict[str, Any] | None = None,
+    extra: dict[str, Any] | None = None,
+) -> Path:
+    """Run one simulation (or a no-op) and write outputs under ``out_root/run_id``.
+
+    ``tables`` limits which tables are written, ``git`` skips asking git again, and
+    ``extra`` goes into the manifest (all three are for grids)."""
     run_id = run_id or make_run_id(cfg)
     out = out_root / run_id
     out.mkdir(parents=True, exist_ok=True)
@@ -61,7 +75,7 @@ def run(cfg: Config, out_root: Path, *, noop: bool = False, run_id: str | None =
         model.run()
     finally:
         model.backend.close()
-    model.recorder.write(out)
+    model.recorder.write(out, tables)
     stats = model.backend.stats()
     manifest = build_manifest(
         cfg,
@@ -70,8 +84,12 @@ def run(cfg: Config, out_root: Path, *, noop: bool = False, run_id: str | None =
         extra={
             "noop": False,
             "wall_seconds": round(time.perf_counter() - t0, 3),
+            "decisions": model.n_decisions,
+            "decide_seconds": round(model.decide_seconds, 4),
             "backend_stats": stats,
+            **(extra or {}),
         },
+        git=git,
     )
     write_manifest(out, manifest)
     if stats:

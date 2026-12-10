@@ -64,13 +64,14 @@ def build_manifest(
     *,
     backend_info: dict[str, Any] | None = None,
     extra: dict[str, Any] | None = None,
+    git: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     return {
         "run_id": run_id,
         "created_utc": datetime.now(UTC).isoformat(),
         "config_hash": config_hash(cfg),
         "config": cfg.model_dump(mode="json"),
-        "git": git_commit(Path(__file__).parent),
+        "git": git or git_commit(Path(__file__).parent),
         "python": sys.version,
         "platform": platform.platform(),
         "hostname": socket.gethostname(),

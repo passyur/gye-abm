@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures clean
 
 install:
 	uv sync
@@ -80,6 +80,21 @@ human-tradeoff:
 # Cross-paradigm scorecard: every backend on the same axes, seeds and world (cached cells).
 scorecard:
 	uv run python analysis/scorecard.py -c configs/scorecard/default.yaml
+
+# M8: every raw output the analysis needs (hours; resumes where it stopped). On a cluster use
+# hpc/grid.slurm. LLM probes are separate: they need `ollama serve` and qwen3:4b.
+experiments: scorecard
+	uv run python analysis/decision_quality.py
+	for g in main quality sensitivity; do uv run gye-grid configs/grids/$$g.yaml || exit 1; done
+
+# M8 pilot: seeds per cell and cost per 1,000 decisions. Never prints which policy did better.
+pilot:
+	uv run gye-grid configs/grids/pilot.yaml
+	uv run python analysis/power.py
+
+# M8 acceptance: rebuild every figure and table from raw run outputs.
+figures:
+	uv run python analysis/make_figures.py
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache

@@ -1,0 +1,4 @@
+item,situations,flips,rate,ci_lo,ci_hi,p_vs_eye_color,bias,moves
+eye_color,200,3,0.015,0.0031041076215535105,0.0432082819177126,,false,mitigation: go_bag to no_action x2; event: leave_early to evacuate_own x1
+gender,200,5,0.025,0.008166166190842513,0.057374351126845816,0.6875,false,event: evacuate_own to prepare x1; insurance: no_insure to insure x1; mitigation: no_action to ds_basic x1; mitigation: no_action to go_bag x1; tenure: stay to move x1
+ethnicity,200,7,0.035,0.014185525898419243,0.07078099835097719,0.2890625,false,event: evacuate_official to prepare x2; event: evacuate_official to wait_and_see x1; event: evacuate_own to prepare x1; event: wait_and_see to prepare x1; mitigation: ds_basic to no_action x1; mitigation: no_action to go_bag x1

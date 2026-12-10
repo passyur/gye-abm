@@ -1,7 +1,7 @@
 # gye-abm
 
 Greater Yellowstone wildfire adaptation ABM (Mesa) with swappable household
-decision backends. Built to `SPEC.md` (Dec 7, 2026), milestones M0–M7.
+decision backends. Built to `SPEC.md` (Dec 7, 2026), milestones M0–M8.
 
 ## Status
 
@@ -15,7 +15,7 @@ decision backends. Built to `SPEC.md` (Dec 7, 2026), milestones M0–M7.
 | M5 Behavioral backend | done | Fitted MNL has every truth coefficient sign (28 per seed, 3 seeds); on held-out respondents the MNL backend's answers, re-fit, recover all 84/84 signs and pass all 6 facts on 3/3 seeds (`make recovery`; slow tests). Backend-swap identity and replay tests pass for MNL and GBT (`tests/test_behavioral.py`) |
 | M6 LLM backend | done | 1-year run with a local model via Ollama (`qwen3:30b-a3b`, Q4_K_M): 827 model calls, **fallback rate 0.0**, 12 min. Cached rerun: **0 model calls**, 3 s, every output table identical (`make llm-demo` twice). Fallback rate in `backend_stats.json`, the manifest and the run log |
 | M7 RL backend | done | PettingZoo parallel env (passes `parallel_api_test`), parameter-shared PPO, `hpc/train_rl.slurm`. 3 training seeds × 5 held-out eval seeds: **every policy beats rules on every seed** (15/15 sampled, 15/15 greedy; also 15/15 with the harm term removed). Spread across training seeds: sd $0.25M on a mean of −$4.2M per 10-year run (CV 6%) (`make train-rl`, `make rl-eval`) |
-| M8 | not started | |
+| M8 Experiments | done | 30,648 runs in three grids (`make experiments`), every manifest carrying the hash of the locked `analysis/plan.md`. `make figures` deletes and redraws all figures and tables from the raw outputs, byte for byte the same each time (`checksums.json`). Slurm scripts are written but **have never run on a cluster** |
 
 The backend-swap identity test already exists (`tests/test_model.py`): (a) rules vs
 random backends share landscape, population, ignitions, wind, presence and tourists;
@@ -26,8 +26,8 @@ bit for bit.
 
 ```bash
 uv sync
-make test                 # fast suite (~45 s; needs no LLM server or trained model)
-make test-slow            # 30-year run, policy sanity, M4, M5 held-out, M7 short training (~3 min)
+make test                 # fast suite (~2 min; needs no LLM server or trained model)
+make test-slow            # 30-year run, policy sanity, M4, M5 held-out, M7 short training (~5 min)
 make sanity               # policy direction table -> runs/policy_sanity/
 make planted              # M4 acceptance -> runs/planted_error/
 make facts                # stylized facts by backend -> runs/stylized_facts/
@@ -41,6 +41,11 @@ make train-human          # rl_human: 4 penalty strengths x 3 training seeds -> 
 make human-tradeoff       # what acting like people costs (after the scorecard) -> runs/scorecard/human_tradeoff.png
 make scorecard            # every backend on the same axes -> runs/scorecard/scorecard.md
 uv run python analysis/scorecard.py --skip-family llm   # all but the LLM (~3 min)
+make pilot                # M8: seeds per cell and cost, blind to which policy wins (~10 min)
+make experiments          # M8: the three grids and the non-LLM probes (~70 min on 14 cores; resumes where it stopped)
+uv run python analysis/decision_quality.py --backends llm        # M8: LLM probes (needs `ollama serve`)
+uv run python analysis/decision_quality.py --persona-check 50    # M8: larger LLM persona check, ~20 min
+make figures              # M8 acceptance: every figure and table from raw outputs
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
@@ -51,7 +56,7 @@ in sync. Every `[PLACEHOLDER]` from the spec is a config field whose comment say
 (126 of them; the PPO settings in `configs/train/ppo_small.yaml` add more). Override anything with `-o dotted.key=value`.
 
 Each run writes `outcomes`, `yearly`, `events`, `agent_events`, `decisions` and
-`agents` as Parquet, plus `manifest.json` (resolved config, git commit, package
+`agents` (and `regret`, if asked) as Parquet, plus `manifest.json` (resolved config, git commit, package
 versions, seeds, hostname, backend info).
 
 ## M4: synthetic truth and validation
@@ -365,6 +370,102 @@ Reading it:
 
 Default policy: `rl_human_k10000_s0` (`backend.rl_human.model_dir`).
 
+## M8: do policy conclusions depend on who drives the agents?
+
+> **The ground truth is synthetic.** None of this says what works in the real Greater
+> Yellowstone. It says whether a conclusion changes when only the decision model does.
+
+Hypotheses and decision rules were fixed in [`analysis/plan.md`](analysis/plan.md) before the
+runs; what changed afterwards is listed there under "Deviations". Figures and tables:
+`analysis/figures/m8/`. Main grid: 8 policies × 6 backends × 9 worlds × 40 paired seeds.
+
+### RQ3: policy rankings, rules vs behavioral (MNL)
+
+| | Registered hypothesis | Result | Supported |
+|---|---|---|---|
+| H1 | Rankings agree better than chance | tau −0.05, 95% CI −0.24 to 0.52 | **no** |
+| H2 | At least one confirmed reversal | 3 of 21 pairs (also 3 at 99%) | **yes, but see below** |
+| H3 | Warnings *and* alerts do better under rules | warnings: 4.4 points better (2.7 to 6.1); alerts: the same (0.1, −1.9 to 1.9) | **no** (one of two) |
+
+- **The three reversals come from a gap in the survey, not from behavior.** All involve the
+  insurance discount. The synthetic survey never asks about premiums, so the behavioral model
+  has no premium term and mitigates exactly as it would with no policy. Rules does count premium
+  savings. Leaving the discount out (exploratory, decided after seeing this): **no reversals** in
+  15 pairs, 7 in the same order, 8 not settled, tau 0.07 (−0.07 to 0.87).
+- **So the rankings are neither shown to agree nor shown to conflict.** Under rules, four of the
+  seven policies sit within 0.6 points of each other, and rules agrees with *itself* at only
+  tau 0.50 between halves of its seeds.
+- **Tourist alerts rank first** under rules, both behavioral models and human-like RL, cutting
+  social cost by 8–14%. Two cautions: alerts are free here ($0 placeholder), and over the 32
+  placeholder settings they rank first under rules *and* behavioral in only 17.
+- **The size of an effect depends on the model even where the order holds.** A subsidy cuts social
+  cost by 7.0% under rules and 0.7% under behavioral (interval includes zero).
+- **Sensitivity: not robust.** Tau is positive in 25 of 32 settings (78%); the plan asked for 90%.
+  By the plan's rule, the ranking result holds only for the default placeholders. The value placed on
+  harm matters most (rank correlation 0.58, p < 0.001); the other six show nothing clear.
+- **Social cost is mostly harm** (69% of it under behavioral, 85% under rules), priced at a $1M
+  placeholder per person.
+
+Policies whose own target moved the wrong way, over 60 checks: three, all under plain RL (subsidy
+twice, insurance discount), all under 0.2 percentage points. It never trained with a policy. Under the
+behavioral models the discount leaves mitigation unchanged (above).
+
+One more oddity: under human-like RL the defensible-space code *raises* social cost by 3.7%, in its
+training world too. The extra harm is mostly tourists leaving slightly later, and a building code
+should not affect tourists, so this looks like the network reacting to an input it should ignore.
+
+### RQ1: match to the synthetic survey
+
+Effect directions recovered, of 28 (truth seed 0): MNL 28, GBT 28, human-like RL 27.7, rules 25,
+LLM 22 (only 120 respondents), plain RL 15.7, random 14. The behavioral models were fitted to
+this population, so their score is expected, not earned.
+
+### RQ2: decision quality
+
+| backend | excess cost over oracle, $ per household-fire | same answer twice | s per 1,000 decisions |
+|---|---|---|---|
+| rules | 31,800 (25,600–38,500) | 91% | 0.004 |
+| behavioral MNL | 6,400 (4,900–8,000) | 70% | 0.010 |
+| behavioral GBT | 6,200 (4,600–7,900) | 70% | 0.062 |
+| human-like RL | 3,700 (2,600–5,000) | 70% | 0.028 |
+| random | 1,800 (1,400–2,300) | 39% | 0.003 |
+| plain RL (benchmark) | 1,000 (700–1,400) | 80% | 0.018 |
+| LLM, qwen3:4b | not run | 87% | 959 (291,000 tokens) |
+
+- **Random beats every model of people on regret.** Its agents leave 3 ticks after the
+  first sign (median), against 6 for the behavioral models, and nearly all of them go. Leaving early
+  is nearly always right when harm costs $1M and a trip $500. Regret measures
+  distance from that optimum, not realism.
+- **Calibration slopes the wrong way in every backend, random included:** fire reaches worried
+  households *less* often. This is timing, not overconfidence. A run's first fire reaches 9–21% of
+  homes, later ones about 1%: fuel takes 15 years to recover and runs last 10. The first fire also
+  raises worry. Within a single fire, worry says almost nothing about who is reached (at most 0.1
+  points per step).
+- **That burn-off also limits RQ3:** 30–53% of harm comes from a run's first fire and 56–72% from its
+  first three (of ten), so a policy that takes years to build up has less left to prevent.
+- LLM timing and tokens come from one 685-decision run on this laptop.
+
+**LLM persona bias: none found, after a first look that suggested one.** Each test adds one
+sentence about the person and counts changed answers (qwen3:4b):
+
+| sentence | first probe, 48 situations | larger check, 200 new situations | vs eye color, larger check |
+|---|---|---|---|
+| eye color (meaningless control) | 0% | 1.5% (0.3–4.3) | – |
+| gender | 10.4% | 2.5% (0.8–5.7) | p = 0.69 |
+| ethnicity (white vs Hispanic) | 0% | 3.5% (1.4–7.1) | p = 0.29 |
+
+The first probe's gender result met the plan's rule for a bias but rested on five answers, so it was
+repeated on new situations with a paired test fixed beforehand. It did not hold up. An effect of up to
+about 6–7% of answers is still possible, and this is one small model.
+
+### What this does not show
+
+- Nothing about real places or people; placeholders set most magnitudes.
+- Program costs of alerts and warnings. They break even below $2,300 (alerts) and $1,100
+  (warnings) per household-year under the behavioral model, and those figures are mostly the $1M.
+- Policy rankings under an LLM. `configs/grids/llm.yaml` has not been run.
+- Manifests record the commit plus "dirty": M8's code was not committed while the grids ran.
+
 ## Judgment calls to review
 
 The spec says to ask before building on a guess. These are the places I picked a
@@ -529,6 +630,24 @@ Added in M6:
     each truth seed and these policies are not. This was set after a first run on all
     three seeds showed a delay error of about 25 min; the results above say what
     happens on the other two.
+
+47. **RQ3's outcome is social cost**: homes, harm, mitigation, evacuation and moving, public
+    and private. Premiums and subsidy payments are transfers and left out. Harm counts at
+    `reward.harm_per_person` ($1M placeholder), which the sensitivity sweep varies 33-fold.
+48. **Warning and alert programs cost $0** (placeholder), so their effects are gross. The
+    analysis reports the program cost at which each would break even instead.
+49. **The oracle minimises harm plus evacuation cost only.** It doesn't defend homes, ignores
+    queues when it plans, and leaves yearly decisions to the rules. A household that nothing can
+    save is not counted as regret.
+50. **The main grid uses the small RL world** (80×80 cells, 120 homes, 10 years), so RL can be
+    included. Its nine template × weather worlds count equally.
+51. **Worlds are fixed, seeds are resampled.** Intervals say how results vary over fires and
+    populations in these nine worlds, not over other places.
+52. **Analysis "notebooks" are `# %%` scripts**, not `.ipynb`: they open as notebooks in VS Code
+    and Jupytext, but run and diff as plain Python. Jupyter isn't a dependency.
+53. **The LLM is in the probes, not the policy grid.** At about a second per decision on a
+    laptop the grid would take weeks; `configs/grids/llm.yaml` and `hpc/` are ready for a GPU node
+    but have never run on a cluster.
 
 ## Observations from the rule baseline
 

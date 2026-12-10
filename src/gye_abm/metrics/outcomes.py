@@ -6,11 +6,14 @@
 * ``agent_events.parquet`` one row per agent per event (delays, harm, equity)
 * ``decisions.parquet``  decision log (see ``OutputConfig.decision_log``)
 * ``agents.parquet``     per-year agent snapshots
+* ``regret.parquet``     one row per aware household per event: its cost and the oracle's
+  (only with ``output.oracle_regret``)
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +31,7 @@ class Recorder:
         self.agent_events: list[dict[str, Any]] = []
         self.decisions: list[dict[str, Any]] = []
         self.agents: list[dict[str, Any]] = []
+        self.regret: list[dict[str, Any]] = []
 
     # ------------------------------------------------------------------ tables
 
@@ -42,13 +46,18 @@ class Recorder:
             "decisions": df(self.decisions),
             "agents": df(self.agents),
         }
+        if self.regret:
+            out["regret"] = df(self.regret)
         out["outcomes"] = pl.DataFrame([self.summary()], infer_schema_length=None)
         return out
 
-    def write(self, out: Path) -> dict[str, Path]:
+    def write(self, out: Path, tables: Sequence[str] | None = None) -> dict[str, Path]:
+        """Write every table, or only ``tables`` (big sweeps keep fewer files)."""
         out.mkdir(parents=True, exist_ok=True)
         paths = {}
         for name, frame in self.frames().items():
+            if tables is not None and name not in tables:
+                continue
             p = out / f"{name}.parquet"
             frame.write_parquet(p)
             paths[name] = p
@@ -87,12 +96,18 @@ class Recorder:
             s["public_program_spend"] = float(y["public_spend"].sum())
             # reward (M7): the same per-household reward for every backend
             for c in y.columns:
-                if c.startswith("reward_"):
+                if c.startswith(("reward_", "social_")):
                     s[c] = float(y[c].sum())
             hh_years = _num(y["n_households"].sum()) + _num(y["n_tourist_groups"].sum())
             s["reward_per_household_year"] = (
                 s.get("reward_total", 0.0) / hh_years if hh_years else None
             )
+            s["household_years"] = hh_years
+            s["social_cost_per_household_year"] = (
+                s["social_cost"] / hh_years if hh_years and "social_cost" in s else None
+            )
+            if "persons_harmed" in y.columns:
+                s["persons_harmed"] = int(y["persons_harmed"].sum())
         # ---- life safety and equity
         if ae is not None and ae.height:
             present = ae.filter(pl.col("present"))

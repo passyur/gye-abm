@@ -5,6 +5,7 @@ from __future__ import annotations
 from gye_abm.backends.base import BaseBackend, Decision, DecisionBackend
 from gye_abm.backends.behavioral import BehavioralBackend
 from gye_abm.backends.llm import LLMBackend
+from gye_abm.backends.oracle import OracleBackend
 from gye_abm.backends.rl import HumanRLBackend, RLBackend
 from gye_abm.backends.rules import RuleBackend
 from gye_abm.backends.simple import RandomBackend, ReplayBackend
@@ -17,6 +18,7 @@ __all__ = [
     "DecisionBackend",
     "HumanRLBackend",
     "LLMBackend",
+    "OracleBackend",
     "RLBackend",
     "RandomBackend",
     "ReplayBackend",
@@ -47,6 +49,10 @@ def make_backend(cfg: Config) -> BaseBackend:
         )
     if name == "rl_human":
         return HumanRLBackend.from_config(cfg, cfg.backend.rl_human)
+    if name == "oracle":
+        base = cfg.backend.model_copy(update={"name": cfg.backend.oracle.base})
+        return OracleBackend(cfg.event, base=make_backend(cfg.model_copy(update={"backend": base})))
     raise ValueError(
-        f"unknown backend {name!r} (available: rules, random, behavioral, llm, rl, rl_human)"
+        f"unknown backend {name!r} "
+        "(available: rules, random, behavioral, llm, rl, rl_human, oracle)"
     )

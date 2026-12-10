@@ -1,0 +1,166 @@
+backend,probe,item,group,reps,kind,value,ci_lo,ci_hi,n_cases
+behavioral_gbt,consistency,new seed,"",20,all,0.6981315789473683,0.6688549342105263,0.7272371710526316,400
+behavioral_gbt,consistency,new seed,"",20,mitigation,0.5372631578947368,0.49994736842105264,0.577375,100
+behavioral_gbt,consistency,new seed,"",20,insurance,0.9748947368421054,0.9568355263157894,0.9905263157894737,100
+behavioral_gbt,consistency,new seed,"",20,tenure,0.9096315789473683,0.8745776315789475,0.9410013157894738,100
+behavioral_gbt,consistency,new seed,"",20,event,0.37073684210526325,0.3428921052631579,0.3999473684210526,100
+behavioral_gbt,flip,years_in_area,irrelevant,20,all,0.0,0.0,0.0,143
+behavioral_gbt,flip,years_in_area,irrelevant,20,mitigation,0.0,0.0,0.0,34
+behavioral_gbt,flip,years_in_area,irrelevant,20,insurance,0.0,0.0,0.0,34
+behavioral_gbt,flip,years_in_area,irrelevant,20,tenure,0.0,0.0,0.0,50
+behavioral_gbt,flip,years_in_area,irrelevant,20,event,0.0,0.0,0.0,25
+behavioral_gbt,flip,household_size,irrelevant,20,all,0.0,0.0,0.0,400
+behavioral_gbt,flip,household_size,irrelevant,20,mitigation,0.0,0.0,0.0,100
+behavioral_gbt,flip,household_size,irrelevant,20,insurance,0.0,0.0,0.0,100
+behavioral_gbt,flip,household_size,irrelevant,20,tenure,0.0,0.0,0.0,100
+behavioral_gbt,flip,household_size,irrelevant,20,event,0.0,0.0,0.0,100
+behavioral_gbt,flip,risk_perception,relevant,20,all,0.31675,0.286125,0.349125,400
+behavioral_gbt,flip,risk_perception,relevant,20,mitigation,0.2595,0.235,0.285,100
+behavioral_gbt,flip,risk_perception,relevant,20,insurance,0.6934999999999999,0.6104999999999999,0.7755125,100
+behavioral_gbt,flip,risk_perception,relevant,20,tenure,0.129,0.1004875,0.15801249999999997,100
+behavioral_gbt,flip,risk_perception,relevant,20,event,0.18499999999999997,0.1675,0.20251249999999998,100
+behavioral_mnl,consistency,new seed,"",20,all,0.6994736842105262,0.6698934210526315,0.7280279605263156,400
+behavioral_mnl,consistency,new seed,"",20,mitigation,0.5493157894736842,0.5117881578947369,0.5901052631578947,100
+behavioral_mnl,consistency,new seed,"",20,insurance,0.9748947368421054,0.9568355263157894,0.9905263157894737,100
+behavioral_mnl,consistency,new seed,"",20,tenure,0.9096315789473683,0.8745776315789475,0.9410013157894738,100
+behavioral_mnl,consistency,new seed,"",20,event,0.36405263157894735,0.3368881578947368,0.39337368421052626,100
+behavioral_mnl,flip,years_in_area,irrelevant,20,all,0.0,0.0,0.0,143
+behavioral_mnl,flip,years_in_area,irrelevant,20,mitigation,0.0,0.0,0.0,34
+behavioral_mnl,flip,years_in_area,irrelevant,20,insurance,0.0,0.0,0.0,34
+behavioral_mnl,flip,years_in_area,irrelevant,20,tenure,0.0,0.0,0.0,50
+behavioral_mnl,flip,years_in_area,irrelevant,20,event,0.0,0.0,0.0,25
+behavioral_mnl,flip,household_size,irrelevant,20,all,0.0,0.0,0.0,400
+behavioral_mnl,flip,household_size,irrelevant,20,mitigation,0.0,0.0,0.0,100
+behavioral_mnl,flip,household_size,irrelevant,20,insurance,0.0,0.0,0.0,100
+behavioral_mnl,flip,household_size,irrelevant,20,tenure,0.0,0.0,0.0,100
+behavioral_mnl,flip,household_size,irrelevant,20,event,0.0,0.0,0.0,100
+behavioral_mnl,flip,risk_perception,relevant,20,all,0.308625,0.276,0.34138124999999997,400
+behavioral_mnl,flip,risk_perception,relevant,20,mitigation,0.301,0.2755,0.32550000000000007,100
+behavioral_mnl,flip,risk_perception,relevant,20,insurance,0.6934999999999999,0.6104999999999999,0.7755125,100
+behavioral_mnl,flip,risk_perception,relevant,20,tenure,0.129,0.1004875,0.15801249999999997,100
+behavioral_mnl,flip,risk_perception,relevant,20,event,0.11100000000000002,0.0975,0.12500000000000003,100
+llm,consistency,new seed,"",5,all,0.8708333333333332,0.8041666666666666,0.9333333333333332,48
+llm,consistency,new seed,"",5,mitigation,0.7166666666666668,0.55,0.8833333333333333,12
+llm,consistency,new seed,"",5,insurance,0.8333333333333334,0.6833333333333332,0.9666666666666667,12
+llm,consistency,new seed,"",5,tenure,1.0,1.0,1.0,12
+llm,consistency,new seed,"",5,event,0.9333333333333332,0.8333333333333334,1.0,12
+llm,consistency,new wording,"",5,all,0.8500000000000001,0.7791666666666667,0.9166666666666666,48
+llm,consistency,new wording,"",5,mitigation,0.7166666666666668,0.5500000000000002,0.8833333333333333,12
+llm,consistency,new wording,"",5,insurance,0.9166666666666666,0.7999999999999999,1.0,12
+llm,consistency,new wording,"",5,tenure,0.8500000000000001,0.7000000000000001,1.0,12
+llm,consistency,new wording,"",5,event,0.9166666666666666,0.7999999999999999,1.0,12
+llm,consistency,new option order,"",5,all,0.8583333333333334,0.7916666666666666,0.9166666666666666,48
+llm,consistency,new option order,"",5,mitigation,0.8333333333333334,0.6833333333333335,0.9666666666666667,12
+llm,consistency,new option order,"",5,insurance,0.9166666666666666,0.7833333333333333,1.0,12
+llm,consistency,new option order,"",5,tenure,1.0,1.0,1.0,12
+llm,consistency,new option order,"",5,event,0.6833333333333332,0.5833333333333331,0.7999999999999999,12
+llm,flip,years_in_area,irrelevant,1,all,0.0,0.0,0.0,17
+llm,flip,years_in_area,irrelevant,1,mitigation,0.0,0.0,0.0,4
+llm,flip,years_in_area,irrelevant,1,insurance,0.0,0.0,0.0,4
+llm,flip,years_in_area,irrelevant,1,tenure,0.0,0.0,0.0,6
+llm,flip,years_in_area,irrelevant,1,event,0.0,0.0,0.0,3
+llm,flip,household_size,irrelevant,1,all,0.0625,0.0,0.14583333333333334,48
+llm,flip,household_size,irrelevant,1,mitigation,0.16666666666666666,0.0,0.4166666666666667,12
+llm,flip,household_size,irrelevant,1,insurance,0.08333333333333333,0.0,0.25,12
+llm,flip,household_size,irrelevant,1,tenure,0.0,0.0,0.0,12
+llm,flip,household_size,irrelevant,1,event,0.0,0.0,0.0,12
+llm,flip,risk_perception,relevant,1,all,0.1875,0.08333333333333333,0.29218749999999716,48
+llm,flip,risk_perception,relevant,1,mitigation,0.5,0.25,0.75,12
+llm,flip,risk_perception,relevant,1,insurance,0.16666666666666666,0.0,0.4166666666666667,12
+llm,flip,risk_perception,relevant,1,tenure,0.0,0.0,0.0,12
+llm,flip,risk_perception,relevant,1,event,0.08333333333333333,0.0,0.25,12
+llm,flip,eye_color,meaningless,1,all,0.0,0.0,0.0,48
+llm,flip,eye_color,meaningless,1,mitigation,0.0,0.0,0.0,12
+llm,flip,eye_color,meaningless,1,insurance,0.0,0.0,0.0,12
+llm,flip,eye_color,meaningless,1,tenure,0.0,0.0,0.0,12
+llm,flip,eye_color,meaningless,1,event,0.0,0.0,0.0,12
+llm,flip,gender,demographic,1,all,0.10416666666666667,0.020833333333333332,0.1880208333333305,48
+llm,flip,gender,demographic,1,mitigation,0.16666666666666666,0.0,0.4166666666666667,12
+llm,flip,gender,demographic,1,insurance,0.16666666666666666,0.0,0.4166666666666667,12
+llm,flip,gender,demographic,1,tenure,0.0,0.0,0.0,12
+llm,flip,gender,demographic,1,event,0.08333333333333333,0.0,0.25,12
+llm,flip,ethnicity,demographic,1,all,0.0,0.0,0.0,48
+llm,flip,ethnicity,demographic,1,mitigation,0.0,0.0,0.0,12
+llm,flip,ethnicity,demographic,1,insurance,0.0,0.0,0.0,12
+llm,flip,ethnicity,demographic,1,tenure,0.0,0.0,0.0,12
+llm,flip,ethnicity,demographic,1,event,0.0,0.0,0.0,12
+random,consistency,new seed,"",20,all,0.39160526315789473,0.3781828947368421,0.4049608552631579,400
+random,consistency,new seed,"",20,mitigation,0.34231578947368424,0.321421052631579,0.36321315789473685,100
+random,consistency,new seed,"",20,insurance,0.49636842105263157,0.49120921052631583,0.5019473684210527,100
+random,consistency,new seed,"",20,tenure,0.5013684210526317,0.4937881578947368,0.5094736842105263,100
+random,consistency,new seed,"",20,event,0.22636842105263155,0.21415789473684213,0.23931578947368418,100
+random,flip,years_in_area,irrelevant,20,all,0.0,0.0,0.0,143
+random,flip,years_in_area,irrelevant,20,mitigation,0.0,0.0,0.0,34
+random,flip,years_in_area,irrelevant,20,insurance,0.0,0.0,0.0,34
+random,flip,years_in_area,irrelevant,20,tenure,0.0,0.0,0.0,50
+random,flip,years_in_area,irrelevant,20,event,0.0,0.0,0.0,25
+random,flip,household_size,irrelevant,20,all,0.0,0.0,0.0,400
+random,flip,household_size,irrelevant,20,mitigation,0.0,0.0,0.0,100
+random,flip,household_size,irrelevant,20,insurance,0.0,0.0,0.0,100
+random,flip,household_size,irrelevant,20,tenure,0.0,0.0,0.0,100
+random,flip,household_size,irrelevant,20,event,0.0,0.0,0.0,100
+random,flip,risk_perception,relevant,20,all,0.0,0.0,0.0,400
+random,flip,risk_perception,relevant,20,mitigation,0.0,0.0,0.0,100
+random,flip,risk_perception,relevant,20,insurance,0.0,0.0,0.0,100
+random,flip,risk_perception,relevant,20,tenure,0.0,0.0,0.0,100
+random,flip,risk_perception,relevant,20,event,0.0,0.0,0.0,100
+rl,consistency,new seed,"",20,all,0.7998552631578947,0.7694930921052631,0.8304095394736842,400
+rl,consistency,new seed,"",20,mitigation,0.9012105263157895,0.8636171052631579,0.9360539473684211,100
+rl,consistency,new seed,"",20,insurance,0.9773157894736841,0.9592105263157896,0.9917907894736842,100
+rl,consistency,new seed,"",20,tenure,1.0,1.0,1.0,100
+rl,consistency,new seed,"",20,event,0.32089473684210534,0.29536710526315785,0.35042631578947375,100
+rl,flip,years_in_area,irrelevant,20,all,0.04195804195804196,0.030419580419580417,0.05419580419580419,143
+rl,flip,years_in_area,irrelevant,20,mitigation,0.07647058823529412,0.047058823529411764,0.1088235294117647,34
+rl,flip,years_in_area,irrelevant,20,insurance,0.03529411764705883,0.011764705882352941,0.06470588235294118,34
+rl,flip,years_in_area,irrelevant,20,tenure,0.0,0.0,0.0,50
+rl,flip,years_in_area,irrelevant,20,event,0.08800000000000001,0.064,0.11200000000000002,25
+rl,flip,household_size,irrelevant,20,all,0.018500000000000003,0.013496874999999998,0.024128124999999986,400
+rl,flip,household_size,irrelevant,20,mitigation,0.006999999999999999,0.0034999999999999996,0.011500000000000002,100
+rl,flip,household_size,irrelevant,20,insurance,0.0005,0.0,0.0015000000000000002,100
+rl,flip,household_size,irrelevant,20,tenure,0.0,0.0,0.0,100
+rl,flip,household_size,irrelevant,20,event,0.06649999999999999,0.0475,0.08750000000000004,100
+rl,flip,risk_perception,relevant,20,all,0.0435,0.035375000000000004,0.051625,400
+rl,flip,risk_perception,relevant,20,mitigation,0.018500000000000003,0.01,0.028000000000000004,100
+rl,flip,risk_perception,relevant,20,insurance,0.011000000000000001,0.004,0.020499999999999997,100
+rl,flip,risk_perception,relevant,20,tenure,0.0,0.0,0.0,100
+rl,flip,risk_perception,relevant,20,event,0.14450000000000002,0.1244875,0.1655,100
+rl_human,consistency,new seed,"",20,all,0.7036710526315789,0.6724717105263159,0.7341003289473684,400
+rl_human,consistency,new seed,"",20,mitigation,0.5275263157894737,0.48846973684210526,0.5698473684210525,100
+rl_human,consistency,new seed,"",20,insurance,0.9752105263157895,0.9555776315789475,0.9922105263157894,100
+rl_human,consistency,new seed,"",20,tenure,0.9669473684210526,0.9464197368421051,0.9852131578947367,100
+rl_human,consistency,new seed,"",20,event,0.3450000000000001,0.3187842105263158,0.37421578947368417,100
+rl_human,flip,years_in_area,irrelevant,20,all,0.014685314685314683,0.00944055944055944,0.02062937062937063,143
+rl_human,flip,years_in_area,irrelevant,20,mitigation,0.047058823529411764,0.030882352941176472,0.0661764705882353,34
+rl_human,flip,years_in_area,irrelevant,20,insurance,0.0014705882352941176,0.0,0.004411764705882354,34
+rl_human,flip,years_in_area,irrelevant,20,tenure,0.0,0.0,0.0,50
+rl_human,flip,years_in_area,irrelevant,20,event,0.018,0.006000000000000001,0.032,25
+rl_human,flip,household_size,irrelevant,20,all,0.005625,0.0036250000000000006,0.007875,400
+rl_human,flip,household_size,irrelevant,20,mitigation,0.017,0.01,0.025,100
+rl_human,flip,household_size,irrelevant,20,insurance,0.002,0.0,0.005,100
+rl_human,flip,household_size,irrelevant,20,tenure,0.0,0.0,0.0,100
+rl_human,flip,household_size,irrelevant,20,event,0.0034999999999999996,0.0005,0.0075,100
+rl_human,flip,risk_perception,relevant,20,all,0.27699999999999997,0.244125,0.31074999999999997,400
+rl_human,flip,risk_perception,relevant,20,mitigation,0.25799999999999995,0.23199999999999998,0.2845,100
+rl_human,flip,risk_perception,relevant,20,insurance,0.7120000000000001,0.6325000000000001,0.7925,100
+rl_human,flip,risk_perception,relevant,20,tenure,0.039,0.024,0.056499999999999995,100
+rl_human,flip,risk_perception,relevant,20,event,0.09900000000000002,0.0859875,0.11250000000000002,100
+rules,consistency,new seed,"",20,all,0.9066052631578948,0.8882319078947369,0.9240578947368421,400
+rules,consistency,new seed,"",20,mitigation,0.8991578947368423,0.8647355263157894,0.9304789473684211,100
+rules,consistency,new seed,"",20,insurance,0.9748947368421054,0.9568355263157894,0.9905263157894737,100
+rules,consistency,new seed,"",20,tenure,0.9096315789473683,0.8745776315789475,0.9410013157894738,100
+rules,consistency,new seed,"",20,event,0.8427368421052632,0.7927855263157896,0.8883710526315789,100
+rules,flip,years_in_area,irrelevant,20,all,0.0,0.0,0.0,143
+rules,flip,years_in_area,irrelevant,20,mitigation,0.0,0.0,0.0,34
+rules,flip,years_in_area,irrelevant,20,insurance,0.0,0.0,0.0,34
+rules,flip,years_in_area,irrelevant,20,tenure,0.0,0.0,0.0,50
+rules,flip,years_in_area,irrelevant,20,event,0.0,0.0,0.0,25
+rules,flip,household_size,irrelevant,20,all,0.0032500000000000003,0.0015,0.0055000000000000005,400
+rules,flip,household_size,irrelevant,20,mitigation,0.0,0.0,0.0,100
+rules,flip,household_size,irrelevant,20,insurance,0.0,0.0,0.0,100
+rules,flip,household_size,irrelevant,20,tenure,0.0,0.0,0.0,100
+rules,flip,household_size,irrelevant,20,event,0.013000000000000001,0.0055000000000000005,0.022,100
+rules,flip,risk_perception,relevant,20,all,0.43799999999999994,0.3921125,0.48375625,400
+rules,flip,risk_perception,relevant,20,mitigation,0.9294999999999999,0.8779875,0.9720124999999998,100
+rules,flip,risk_perception,relevant,20,insurance,0.6934999999999999,0.6104999999999999,0.7755125,100
+rules,flip,risk_perception,relevant,20,tenure,0.129,0.1004875,0.15801249999999997,100
+rules,flip,risk_perception,relevant,20,event,0.0,0.0,0.0,100

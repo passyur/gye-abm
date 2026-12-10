@@ -15,7 +15,9 @@ backend never moves the landscape, population, ignitions, weather or fire field.
 
 from __future__ import annotations
 
+import copy
 import logging
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -46,6 +48,7 @@ from gye_abm.agents.population import (
 )
 from gye_abm.backends import BaseBackend, make_backend
 from gye_abm.backends.base import check_decision
+from gye_abm.backends.oracle import OracleBackend, TrueFire
 from gye_abm.config import Config
 from gye_abm.metrics.outcomes import Recorder
 from gye_abm.metrics.reward import RewardLedger
@@ -61,12 +64,13 @@ from gye_abm.policy.levers import (
 from gye_abm.seeding import Seeds, Stream
 from gye_abm.world.fire import BURNING, UNBURNED, CAFireModel, mitigation_multiplier
 from gye_abm.world.landscape import KIND_LODGING, Landscape, generate_landscape
-from gye_abm.world.traffic import Traffic
+from gye_abm.world.traffic import Traffic, choose_route
 from gye_abm.world.warnings import WarningSystem
 
 log = logging.getLogger(__name__)
 
 RESIDENT_TYPES = ("homeowner", "renter", "second_home")
+EVENT_COSTS = ("structure", "harm", "evacuation")
 
 
 @dataclass
@@ -83,6 +87,9 @@ class YearLedger:
     events: int = 0
     destroyed: int = 0
     decisions: int = 0
+    persons_harmed: int = 0
+    evacuations: int = 0
+    move_cost: float = 0.0
 
 
 @dataclass
@@ -163,9 +170,13 @@ class GYEModel(mesa.Model):
             }
         )
         self.traces: list[EventTrace] = []
+        self._event_costs: list[dict[str, Any]] = []  # per household, last event
+        self._worry_before: list[float] = []  # per household, going into the last event
         self._ctx_cache: dict[tuple[str, int], PolicyContext] = {}
         self.ledger = YearLedger()
         self.reward = RewardLedger(cfg.reward)
+        self.n_decisions = 0  # run totals, for cost per decision
+        self.decide_seconds = 0.0
 
     # ================================================================ helpers
 
@@ -294,7 +305,10 @@ class GYEModel(mesa.Model):
             return []
         rngs = [a.decision_rng for a in agents]
         assert all(g is not None for g in rngs)
+        t0 = time.perf_counter()
         decisions = self.backend.decide_batch(obs, masks, rngs)  # type: ignore[arg-type]
+        self.decide_seconds += time.perf_counter() - t0
+        self.n_decisions += len(obs)
         out = []
         mode = self.cfg.output.decision_log
         for a, o, m, d in zip(agents, obs, masks, decisions, strict=True):
@@ -370,7 +384,13 @@ class GYEModel(mesa.Model):
         if cfg.event.ignitions_per_season is not None:
             n_ign = cfg.event.ignitions_per_season
         for e in range(n_ign):
-            self.run_event(y, e)
+            if cfg.output.oracle_regret:
+                twin = self._oracle_twin()
+                self.run_event(y, e)
+                twin.run_event(y, e)
+                self._record_regret(y, e, twin)
+            else:
+                self.run_event(y, e)
         self.ledger.events = n_ign
 
         # ---- year end: tenure decisions and turnover
@@ -526,9 +546,9 @@ class GYEModel(mesa.Model):
             u = float(self.seeds.rng(Stream.TURNOVER, y, a.slot).random())
             exo = u < rates.get(a.agent_type, self.spec.owner_turnover)
             if a.slot in movers:
-                self.reward.charge(
-                    a.unique_id, a.agent_type, move_cost.get(a.agent_type, 0.0), "move"
-                )
+                cost = move_cost.get(a.agent_type, 0.0)
+                self.reward.charge(a.unique_id, a.agent_type, cost, "move")
+                self.ledger.move_cost += cost
             if a.slot in movers or exo:
                 self.reward.exit(
                     a.unique_id, a.agent_type, "move" if a.slot in movers else "turnover"
@@ -562,6 +582,37 @@ class GYEModel(mesa.Model):
         rec = np.clip(age / max(f.scar_recovery_years, 1), 0.0, 1.0)
         return (f.scar_factor + (1.0 - f.scar_factor) * rec).astype(np.float32)
 
+    def _oracle_twin(self) -> GYEModel:
+        """A copy of the model, as it stands before an event, with the oracle deciding.
+
+        Both then face the same fire in the same state, so the cost difference is the
+        regret of this backend's event decisions. The copy has its own generators and
+        records, so the run itself is unchanged (tested)."""
+        shared = (self.land, self.fire_model, self.cfg, self.seeds, self.spec, self.traces)
+        memo: dict[int, Any] = {id(x): x for x in shared}
+        memo[id(self.backend)] = OracleBackend(self.cfg.event)
+        memo[id(self.recorder)] = Recorder({})
+        twin = copy.deepcopy(self, memo)
+        twin.traces = []
+        return twin
+
+    def _record_regret(self, y: int, e: int, twin: GYEModel) -> None:
+        for mine, best in zip(self._event_costs, twin._event_costs, strict=True):
+            assert mine["slot"] == best["slot"] and mine["present"] == best["present"]
+            if not (mine["present"] and mine["aware"]):
+                continue
+            self.recorder.regret.append(
+                {
+                    "year": y,
+                    "event": e,
+                    "slot": mine["slot"],
+                    "agent_type": mine["agent_type"],
+                    "persons": mine["persons"],
+                    **{f"cost_{k}": mine[k] for k in EVENT_COSTS},
+                    **{f"oracle_{k}": best[k] for k in EVENT_COSTS},
+                }
+            )
+
     def run_event(self, y: int, e: int) -> dict[str, Any]:
         cfg, L, ec = self.cfg, self.land, self.cfg.event
         R, C = L.shape
@@ -578,11 +629,16 @@ class GYEModel(mesa.Model):
             np.array([ign]), recept, w, self.seeds.rng(Stream.FIRE, y, e + 1, 1)
         )
 
+        if isinstance(self.backend, OracleBackend):  # the only backend shown the future
+            self.backend.begin_event(TrueFire(self.fire_model, state, L.roads, ec))
+
         # ---- who is here
         agents: list[Household] = [
             self.residents[s] for s in sorted(self.residents)
         ] + self.tourists
         n = len(agents)
+        # worry going in: the fire itself raises it, so calibration needs the value before
+        self._worry_before = [float(a.attrs.risk_perception) for a in agents]
         for a in agents:
             is_here = True
             if a.agent_type == "second_home":
@@ -741,31 +797,15 @@ class GYEModel(mesa.Model):
         traffic: Traffic,
         official_cache: dict[int, list[int]],
     ) -> list[int]:
-        roads = self.land.roads
-        act = a.ev.evac_action
-        if burning_flat[start]:
-            return []
-        if act is Action.EVACUATE_OFFICIAL:
-            if start not in official_cache:
-                # official route: the exit whose path stays farthest from the fire
-                dflat = dist.ravel()
-                best: tuple[float, float, list[int]] | None = None
-                for ex in roads.exits:
-                    p = roads.path_to(start, ex)
-                    if not p:
-                        continue
-                    margin = float(dflat[p].min())
-                    cand = (margin, -len(p), p)
-                    if best is None or cand[:2] > best[:2]:
-                        best = cand
-                official_cache[start] = best[2] if best else []
+        official = a.ev.evac_action is Action.EVACUATE_OFFICIAL
+        if official and start in official_cache and not burning_flat[start]:
             return list(official_cache[start])
-        if a.agent_type == "tourist":
-            # visitors know the way they came in: the main highway
-            return roads.path_to(start, roads.exits[0])
-        # residents: shortest route that avoids fire they can see on the roads
-        p = traffic._reroute(start, burning_flat, tick)
-        return list(p) if p else roads.path_to(start, roads.nearest_exit(start))
+        path = choose_route(
+            self.land.roads, traffic, start, a.agent_type, official, burning_flat, dist, tick
+        )
+        if official and not burning_flat[start]:
+            official_cache[start] = path
+        return list(path)
 
     def _close_event(
         self,
@@ -862,6 +902,7 @@ class GYEModel(mesa.Model):
                     "agent_type": a.agent_type,
                     "persons": a.persons,
                     "income_band": a.attrs.income_band,
+                    "worry_before": self._worry_before[i],
                     "present": ev.present,
                     "aware": ev.aware,
                     "warning": int(ev.warning),
@@ -893,6 +934,7 @@ class GYEModel(mesa.Model):
         """Reward charges of one event: uninsured loss, harm, evacuation, risk."""
         costs, rc = self.cfg.costs, self.cfg.reward
         cover = self.cfg.insurer.coverage
+        self._event_costs = []
         for a in agents:
             ev = a.ev
             loss = 0.0
@@ -906,12 +948,41 @@ class GYEModel(mesa.Model):
                 self.reward.charge(a.unique_id, a.agent_type, loss, "structure")
             harm = rc.harm_per_person * a.persons if (ev.caught or ev.entrapped) else 0.0
             self.reward.charge(a.unique_id, a.agent_type, harm, "harm")
-            if ev.departed:
-                self.reward.charge(a.unique_id, a.agent_type, costs.evacuation_cost, "evacuation")
+            evac = costs.evacuation_cost if ev.departed else 0.0
+            self.reward.charge(a.unique_id, a.agent_type, evac, "evacuation")
+            self.ledger.persons_harmed += a.persons if (ev.caught or ev.entrapped) else 0
+            self.ledger.evacuations += int(ev.departed)
+            self._event_costs.append(
+                {
+                    "slot": a.slot,
+                    "agent_type": a.agent_type,
+                    "persons": a.persons,
+                    "present": ev.present,
+                    "aware": ev.aware,
+                    "structure": loss,
+                    "harm": harm,
+                    "evacuation": evac,
+                }
+            )
             penalty = self.reward.risk_penalty(loss + harm, self._income(a))
             self.reward.charge(a.unique_id, a.agent_type, penalty, "risk")
 
     # ============================================================ recording
+
+    def _social_cost(self) -> dict[str, float]:
+        """What the year cost everyone, whoever paid (M8's primary outcome).
+
+        Unlike the reward (a household's private view), insured losses count in full,
+        and premiums and subsidies do not count: they only move money around."""
+        c, led = self.cfg.costs, self.ledger
+        parts = {
+            "social_structure": c.structure_value * led.destroyed,
+            "social_harm": self.cfg.reward.harm_per_person * led.persons_harmed,
+            "social_mitigation": led.private_spend + led.public_spend,
+            "social_evacuation": c.evacuation_cost * led.evacuations,
+            "social_move": led.move_cost,
+        }
+        return {**parts, "social_cost": float(sum(parts.values()))}
 
     def _record_year(self, y: int) -> None:
         res = list(self.residents.values())
@@ -954,6 +1025,7 @@ class GYEModel(mesa.Model):
             if k not in ("events", "destroyed"):
                 row[k] = v
         row.update(self.reward.close_year())
+        row.update(self._social_cost())
         self.recorder.yearly.append(row)
         if self.cfg.output.agent_snapshots:
             for a in res:

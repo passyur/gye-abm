@@ -510,6 +510,11 @@ class PromptConfig(_Base):
     the robustness variants that feed the consistency and bias metrics."""
 
     persona: bool = Field(True, description="Describe the agent's attributes (off = no persona).")
+    persona_extra: str = Field(
+        "",
+        description="Sentence added to every persona. Only for counterfactual bias probes "
+        "(analysis/decision_quality.py); leave empty in runs.",
+    )
     shuffle_options: bool = Field(
         True, description="Shuffle the order of allowed actions per decision (agent RNG)."
     )
@@ -625,16 +630,25 @@ class RLHumanConfig(_Base):
     )
 
 
+class OracleConfig(_Base):
+    """Clairvoyant reference (RQ2): knows the event's true fire path."""
+
+    base: Literal["rules", "random", "behavioral", "rl", "rl_human"] = Field(
+        "rules", description="Backend that makes the yearly decisions, which the oracle does not."
+    )
+
+
 class BackendConfig(_Base):
     name: str = Field(
         "rules",
-        description="Decision backend: rules | random | behavioral | llm | rl | rl_human.",
+        description="Decision backend: rules | random | behavioral | llm | rl | rl_human | oracle.",
     )
     rules: RulesConfig = Field(default_factory=RulesConfig)
     behavioral: BehavioralConfig = Field(default_factory=BehavioralConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
     rl: RLConfig = Field(default_factory=RLConfig)
     rl_human: RLHumanConfig = Field(default_factory=RLHumanConfig)
+    oracle: OracleConfig = Field(default_factory=OracleConfig)
 
 
 class RewardConfig(_Base):
@@ -676,6 +690,11 @@ class OutputConfig(_Base):
     )
     agent_snapshots: bool = Field(True, description="Write per-year agent snapshots.")
     fire_frames: bool = Field(False, description="Keep per-tick fire frames (for GIFs).")
+    oracle_regret: bool = Field(
+        False,
+        description="Replay every event with the clairvoyant oracle deciding and record each "
+        "household's excess cost (regret.parquet). Roughly doubles run time.",
+    )
 
 
 # ---------------------------------------------------------------------- truth (M4)

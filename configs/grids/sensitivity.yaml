@@ -1,0 +1,80 @@
+# Does the policy ranking survive other values of the placeholders? Latin hypercube over
+# fire spread, truth-model magnitudes and the value placed on harm. Each point refits the
+# behavioral model to that point's synthetic survey. RL is left out: it would have to be
+# retrained at every point.
+#   uv run gye-grid configs/grids/sensitivity.yaml
+name: sensitivity
+configs: [configs/experiments/rl_small.yaml]
+overrides: [output.decision_log=none, output.agent_snapshots=false]
+policies:
+  - baseline
+  - subsidy
+  - subsidy_landlords
+  - code
+  - insurance_discount
+  - early_warning
+  - tourist_alerts
+  - landlord_requirement
+templates: [valley_town, resort_corridor, park_edge_campground]
+weather: [dry]
+seeds: {start: 3001, n: 8}
+backends:
+  rules: {overrides: [backend.name=rules]}
+  behavioral_mnl: {overrides: [backend.name=behavioral, backend.behavioral.variant=mnl]}
+refit_behavioral: true
+lhs:
+  n: 32
+  seed: 0
+  params:
+    fire_spread:            # multiplies every fuel's base spread probability
+      low: 0.8
+      high: 1.2
+      scale:
+        - fire.fuels.grass.base_p
+        - fire.fuels.sagebrush.base_p
+        - fire.fuels.lodgepole.base_p
+        - fire.fuels.mixed_conifer.base_p
+        - fire.fuels.developed.base_p
+    ember_p:
+      low: 0.001
+      high: 0.016
+      log: true
+      set: ["fire.ember_p={v}"]
+    ds_factor_basic:        # spread into a home with basic defensible space (1 = no help)
+      low: 0.35
+      high: 0.85
+      set: ["fire.ds_factor.basic={v}"]
+    harm_per_person:        # dollars of social cost per person harmed
+      low: 300000
+      high: 10000000
+      log: true
+      set: ["reward.harm_per_person={v}"]
+    truth_mitigation:       # strength of the truth's mitigation effects
+      low: 0.5
+      high: 1.5
+      scale:
+        - truth.mitigation.risk_perception
+        - truth.mitigation.prior_fire_exp
+        - truth.mitigation.renter
+        - truth.mitigation.second_home
+        - truth.mitigation.neighbors_mitigated
+        - truth.mitigation.cost_share
+        - truth.mitigation.cost_share_x_subsidy
+    truth_evacuation:       # strength of the truth's evacuation effects
+      low: 0.5
+      high: 1.5
+      scale:
+        - truth.evacuation.warn_ready
+        - truth.evacuation.warn_set
+        - truth.evacuation.warn_go
+        - truth.evacuation.cue_smoke
+        - truth.evacuation.cue_flames
+        - truth.evacuation.neighbors_left
+        - truth.evacuation.prior_fire_exp
+        - truth.evacuation.tourist
+        - truth.evacuation.risk_perception
+    truth_delay_log_min:    # log minutes people wait before leaving, all else zero
+      low: 3.4
+      high: 4.8
+      set: ["truth.delay.intercept_log_min={v}"]
+tables: [outcomes]

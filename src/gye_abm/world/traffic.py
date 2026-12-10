@@ -117,3 +117,36 @@ class Traffic:
                 stats.moving += 1
         self.peak_queue = max(self.peak_queue, stats.queued)
         return stats
+
+
+def choose_route(
+    roads: RoadNetwork,
+    traffic: Traffic,
+    start: int,
+    agent_type: str,
+    official: bool,
+    burning_flat: np.ndarray,
+    dist: np.ndarray,
+    tick: int,
+) -> list[int]:
+    """The path a household takes, given how it chose to leave (empty = cannot leave)."""
+    if burning_flat[start]:
+        return []
+    if official:
+        # official route: the exit whose path stays farthest from the fire
+        dflat = dist.ravel()
+        best: tuple[float, float, list[int]] | None = None
+        for ex in roads.exits:
+            p = roads.path_to(start, ex)
+            if not p:
+                continue
+            cand = (float(dflat[p].min()), -len(p), p)
+            if best is None or cand[:2] > best[:2]:
+                best = cand
+        return best[2] if best else []
+    if agent_type == "tourist":
+        # visitors know the way they came in: the main highway
+        return roads.path_to(start, roads.exits[0])
+    # residents: shortest route that avoids fire they can see on the roads
+    p = traffic._reroute(start, burning_flat, tick)
+    return list(p) if p else roads.path_to(start, roads.nearest_exit(start))
