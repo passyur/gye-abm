@@ -1,0 +1,58 @@
+# Cross-paradigm scorecard (analysis/scorecard.py, `make scorecard`).
+# Every backend is scored on the same axes, seeds and world:
+#   survey    held-out truth respondents (stylized facts, sign recovery, distribution match)
+#   outcomes  simulation runs in the scorecard world (reward, harm, homes lost, timing, cost)
+#   policy    the M3 policy sanity test in the scorecard world (paired seeds)
+# SYNTHETIC GROUND TRUTH on the survey axis; RL is a normative benchmark.
+
+survey:
+  truth_seeds: [0, 1, 2]
+  respondents: null        # all held-out respondents (1200 of 4000 per truth seed)
+  reps: null               # truth.bootstrap_reps
+
+world:
+  # The world the RL policies were trained in, so RL is scored where it is valid.
+  configs: [configs/experiments/rl_small.yaml]
+  years: 10
+  outcome_seeds: [101, 102, 103, 104, 105]       # the RL evaluation seeds (never trained on)
+  policy_seeds: [101, 102, 103, 104, 105, 106, 107, 108]
+
+normative_floor: random    # 0% of the reward gap
+normative_ceiling: rl      # 100%: mean over the rl family
+
+backends:
+  rules:
+    family: rules
+    overrides: [backend.name=rules]
+  random:
+    family: random
+    overrides: [backend.name=random]
+  behavioral_mnl:
+    family: behavioral
+    overrides: [backend.name=behavioral, backend.behavioral.variant=mnl]
+    # On the survey axis each truth seed uses the model fit on that seed's fit split.
+    survey_overrides: ["backend.behavioral.model_dir=models/behavioral/truth_s{truth_seed}"]
+  behavioral_gbt:
+    family: behavioral
+    overrides: [backend.name=behavioral, backend.behavioral.variant=gbt]
+    survey_overrides: ["backend.behavioral.model_dir=models/behavioral/truth_s{truth_seed}"]
+  rl_s0:
+    family: rl
+    overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_small_s0]
+  rl_s1:
+    family: rl
+    overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_small_s1]
+  rl_s2:
+    family: rl
+    overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_small_s2]
+  llm_qwen3_4b:
+    family: llm
+    overrides: [backend.name=llm, backend.llm.model=qwen3:4b]
+    # ~1 s per decision on a laptop: the full held-out survey is ~28k decisions per truth seed
+    # and a 10-year run ~6.7k. This budget fits a laptop (~1.5 h); on HPC, drop it.
+    budget:
+      axes: [survey, outcomes]
+      truth_seeds: [0]
+      respondents: 120
+      outcome_seeds: [101]
+      years: 2

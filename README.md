@@ -26,7 +26,7 @@ bit for bit.
 
 ```bash
 uv sync
-make test                 # fast suite (~40 s; needs no LLM server or trained model)
+make test                 # fast suite (~45 s; needs no LLM server or trained model)
 make test-slow            # 30-year run, policy sanity, M4, M5 held-out, M7 short training (~3 min)
 make sanity               # policy direction table -> runs/policy_sanity/
 make planted              # M4 acceptance -> runs/planted_error/
@@ -37,6 +37,8 @@ uv run gye-run -o backend.name=behavioral -o backend.behavioral.variant=gbt --ou
 make llm-demo             # M6: 1-year LLM run (needs `ollama serve`); rerun = cache only
 make train-rl             # M7: PPO, training seeds 0-2 -> models/rl/rl_small_s{0,1,2} (~16 min each)
 make rl-eval              # M7 acceptance -> runs/rl_eval/
+make scorecard            # every backend on the same axes -> runs/scorecard/scorecard.md
+uv run python analysis/scorecard.py --skip-family llm   # all but the LLM (~3 min)
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
@@ -225,6 +227,65 @@ Training on this laptop: 300 iterations × 16 five-year episodes, about 16 min p
 training seed (three in parallel on 4 workers each). On HPC, `hpc/train_rl.slurm`
 runs one array task per training seed.
 
+## Cross-paradigm scorecard
+
+`make scorecard` (`analysis/scorecard.py`, `metrics/scorecard.py`,
+`configs/scorecard/default.yaml`) scores every backend on the same three axes,
+with the same seeds and world:
+
+- **Survey**: the backend answers the truth's held-out respondents. Scored on
+  stylized facts passed, truth signs recovered when the truth's MNL is re-fit to
+  its answers, and distance from the truth's answer distributions.
+- **Outcomes**: 10-year runs in the RL world on eval seeds 101–105. Reward,
+  harm, homes lost, timely departure, defensible space, time per decision.
+- **Policy**: the M3 sanity test in the same world (8 paired seeds).
+
+Each backend on each seed is a cached cell, so the LLM can run in pieces or on
+HPC and the table fills in as cells arrive.
+
+| Backend | Facts | Signs | Policy effects | Reward / hh-yr | Gap closed | Homes lost / yr | Harm / yr | ms / decision | Sample |
+|---|---|---|---|---|---|---|---|---|---|
+| truth | 6/6 | 28/28 | – | – | – | – | – | – | 3×1200 resp. |
+| truth@120 | 3/6 | 28/28 | – | – | – | – | – | – | 1×120 resp. |
+| rules | 4/6 | 24.7/28 | 10/10 | −17,208 | −208% | 3.00 | 1.52 | 0.006 | 3×1200 resp.; 5 seeds × 10 yr |
+| random | 0/6 | 13/28 | 3/10 | −6,398 | 0% | 1.08 | 0.00 | 0.003 | 3×1200 resp.; 5 seeds × 10 yr |
+| behavioral_mnl | 6/6 | 28/28 | 10/10 | −5,134 | 24% | 2.24 | 0.12 | 0.013 | 3×1200 resp.; 5 seeds × 10 yr |
+| behavioral_gbt | 4.7/6 | 28/28 | 10/10 | −4,901 | 29% | 2.10 | 0.10 | 0.050 | 3×1200 resp.; 5 seeds × 10 yr |
+| rl_s0 | 1/6 | 12.3/28 | 4/10 | −1,145 | 101% | 0.48 | 0.02 | 0.017 | 3×1200 resp.; 5 seeds × 10 yr |
+| rl_s1 | 1.7/6 | 17.3/28 | 7/10 | −1,161 | 101% | 0.48 | 0.02 | 0.016 | 3×1200 resp.; 5 seeds × 10 yr |
+| rl_s2 | 2/6 | 18.3/28 | 5/10 | −1,275 | 98% | 0.62 | 0.04 | 0.016 | 3×1200 resp.; 5 seeds × 10 yr |
+| llm_qwen3_4b | 0/6 | 22/28 | – | −6,018 | 7% | 6.00 | 0.00 | 922.428 | 1×120 resp.; 1 seeds × 2 yr |
+
+Reading it:
+
+- **Each backend wins where it was built to win.**
+  - The MNL matches the truth on everything, but it is the same model family as
+    the truth, so this is a check of the pipeline, not a finding.
+  - RL closes the whole reward gap (homes lost 0.5/yr against 3.0 for rules).
+    On the survey it does no better than random: 12–18 of 28 signs recovered,
+    against 13 for random.
+- **RL's policy responses are untrained noise.** It gets 4–7 of 10 policy
+  effects right, about chance, because it was trained only without policies
+  (see the RL caveats). Its reward comes from the world it was trained in, not
+  from responding to levers.
+- **Rules reproduce every policy effect but miss 2 facts.** The missing facts
+  are tourists leaving later and on worse routes, and renters mitigating less.
+  Rules also do worst on reward: waiting gets tourists caught.
+- **Random fails everything except chance-level policy effects (3/10).** That
+  confirms the axes discriminate.
+- **The LLM (qwen3:4b, laptop budget) passes no facts.** The truth itself passes
+  3 of 6 on the same 120 respondents, so 3 is the ceiling here.
+  - It recovers 22 of 28 signs, with 2 wrong and significant.
+  - Its event choices are the furthest from the truth of any backend (JSD 0.18).
+  - Its mitigation choices are close (JSD 0.02).
+  - In its single 2-year run, everyone left in time, it put in about half the
+    defensible space of the others (0.38), and lost 6 homes a year.
+  - One seed over 2 years can't be compared with 5 seeds over 10 years. It needs
+    the full budget on HPC.
+  - About 0.9 s per decision; fallback rate 0.
+- **Training seeds barely matter.** Spread across RL training seeds is sd $71
+  per household-year (6%); between MNL and GBT it is $165.
+
 ## Judgment calls to review
 
 The spec says to ask before building on a guess. These are the places I picked a
@@ -364,6 +425,17 @@ Added in M6:
 37. **torch is a dependency group** (`rl`, installed by default). The sim, the env
     and the RL backend need only numpy; trained policies live in `models/rl/`
     (git-ignored).
+38. **The scorecard world is the RL training world** (small, dry, one fire a year,
+    10 years, seeds 101–105). RL is in its own world there; every other backend is
+    too, since none was tuned to a world. The policy axis uses the same world (rules
+    pass all 10 expectations there, as in the M3 world).
+39. **Normative gap runs from random (0%) to the RL mean (100%).** Random, not rules,
+    is the floor because it is the usual "no information" reference; rules land
+    *below* it here, because waiting gets tourists caught.
+40. **The LLM gets a laptop budget** (1 truth seed × 120 respondents, 1 world seed ×
+    2 years, no policy axis), at ~1 s per decision. Its row is marked, and a truth
+    row on the same 120 respondents shows what that sample can detect. On HPC, drop
+    the `budget:` block in `configs/scorecard/default.yaml`.
 
 ## Observations from the rule baseline
 

@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit recovery llm-demo train-rl rl-eval clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit recovery llm-demo train-rl rl-eval scorecard clean
 
 install:
 	uv sync
@@ -66,6 +66,10 @@ train-rl:
 # M7 acceptance: trained policies vs rules on held-out eval seeds, plus training-seed spread.
 rl-eval:
 	uv run python analysis/rl_eval.py -c configs/train/ppo_small.yaml
+
+# Cross-paradigm scorecard: every backend on the same axes, seeds and world (cached cells).
+scorecard:
+	uv run python analysis/scorecard.py -c configs/scorecard/default.yaml
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache
