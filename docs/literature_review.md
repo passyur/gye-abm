@@ -5,6 +5,57 @@ brief scan, not a systematic review: about ten web searches. Most claims below
 come from abstracts, project pages and search summaries rather than full texts.
 Items marked *(preprint)* are not peer reviewed. Check details before citing.
 
+## Summary
+
+- **Two worlds of wildfire ABMs.**
+  - *Evacuation models* cover hours (WUI-NITY, Camp and Mati fire
+    reconstructions).
+  - *Landscape and mitigation models* cover decades (Envision, homeowner
+    ABMs).
+  - Nobody couples the two, and visitors and tourists are largely missing.
+- **Household decision rules are the weak link.**
+  - Traditional ABMs use PADM-style thresholds, departure-time curves or
+    survey-fitted logits.
+  - Learning, where present, is simple: Bush–Mosteller or Roth–Erev rules, or
+    imitation.
+- **ML vs logit.**
+  - ML usually predicts survey choices a little better (Kincade: CART beat LR),
+    but the edge is narrow.
+  - The dataset matters more than the model, and a good logit often catches
+    up.
+  - Comparisons are almost all offline. The few done inside a running ABM show
+    the choice of decision model changes outcomes a lot.
+- **RL in wildfire is for responders, not residents.**
+  - It is used for suppression, drones, land managers and routing.
+  - No paper uses conventional RL to model residents.
+  - The main issues for M7 are reward weights, what agents can observe, rare
+    delayed rewards, two time scales, simulator exploits, multi-agent
+    non-stationarity, and whether to retrain under policies.
+- **LLM agents are growing fast but are poorly validated.**
+  - Examples are AgentEvac, EGU26 and an LLM evacuation commander.
+  - Reviews agree that validation, beyond "looks believable", is the unsolved
+    problem.
+  - Known failure modes: the persona dominates, socially desirable drift, and
+    cultural bias.
+- **FLARE (LLM prediction of wildfire evacuation, 2025 preprint).**
+  - It predicts evacuate or stay from surveys, with 0.895 accuracy against 0.70
+    to 0.74 for LR, RF and hybrid choice models.
+  - Its decision model is PADM reduced to threat then risk, as structured
+    prompts plus LLM-written perception scores grounded in survey data. There
+    is no utility function.
+  - Its "RL" is Reflexion-style memory of past wrong predictions, retrieved as
+    examples. There is no policy network or numeric reward, and the LLM weights
+    appear frozen (the paper does not say so outright).
+  - It is a better *calibrator*, not an agent model: no simulation, timing,
+    routes or interaction.
+- **Where this project fits.**
+  - It runs rules, behavioral (MNL/GBT), LLM and RL agents in the same world
+    under common random numbers.
+  - It validates them against a known synthetic truth.
+  - I found nothing in the literature that does either.
+  - A cheap gap to fill: a Roth–Erev or Bush–Mosteller learning-rules backend,
+    giving descriptive learning across years.
+
 ## 1. State of wildfire ABMs
 
 Wildfire ABMs fall into two families that rarely meet. One works at the scale
@@ -130,6 +181,38 @@ communities. The GYE model sits in this gap.
     theory-informed behavioural models across three datasets. It predicts only
     binary evacuate-or-stay and does not run a simulation.
     [arXiv 2502.17701](https://arxiv.org/abs/2502.17701)
+    - *Its "RL" (checked in the v2 full text, §3.3 "Memory-based RL"):* a
+      Reflexion-style verbal method, not RL in the usual sense. There is no
+      policy network, PPO, Q-learning or bandit, and no numeric reward.
+      - During a memory-building stage, each wrong prediction is logged along
+        with the CoT, the context, a self-reflection and the true decision. The
+        respondent's reported decision serves as the "reward".
+      - At inference, reflection is switched off. The top-k most similar logged
+        errors (cosine similarity) are retrieved into the prompt.
+      - The LLM weights appear frozen.
+    - *Details:* backbones GPT-4o, o3-mini and Claude-3.5. The surveys are Carr
+      2018, Kincade 2019 and Marshall 2021. The baselines are LR, RF, a hybrid
+      choice model and plain GPT-4o.
+    - *Decision model (§3.1–3.2):* PADM, cut down to two stages, threat
+      assessment then risk perception. Warning and information-source stages
+      are not modelled separately.
+      1. *Variable selection.* Survey items are regressed on threat and risk
+         indicators. Items are kept up to the elbow of their cumulative weight.
+      2. *Reasoning pattern.* There are four patterns built from threat and
+         risk variable subsets. A classifier picks the pattern per respondent:
+         random forest in the verbatim text, a depth-10 tree in one summary
+         (unconfirmed).
+      3. *Perception generation.* The LLM writes threat and risk perceptions
+         with 1–5 scores. These are anchored to survey-derived scores through a
+         knowledge base built from 70% of the data, retrieving the two most
+         similar cases.
+      4. *Two-stage CoT* (threat, then risk), then the stay or evacuate
+         decision, plus error-memory retrieval (§3.3).
+
+      There is no utility function or coefficients. "Theory" sets the prompt
+      structure and the inputs, and the LLM does the weighting implicitly.
+    - *Results:* on the combined data, FLARE with Claude-3.5 reaches 0.895
+      accuracy, against 0.735 for RF and 0.697 for LR.
   - **EGU26-3725** (Yang, Zhang & Gu) uses LLMs as the decision component for
     pedestrian and vehicle agents, with batch prompting for scale.
     [EGU abstract](https://meetingorganizer.copernicus.org/EGU26/EGU26-3725.html)
@@ -286,3 +369,160 @@ means anything.
   that prior.
 - Inverse RL that estimates the reward from survey or observed data. The spec
   lists this as a later option.
+
+## 5. Comparisons of ML-informed and other behaviour models
+
+These come from a further five searches (2026-12-09), again read through
+abstracts and summaries only.
+
+### 5a. Wildfire and hazard evacuation (prediction on survey data, no simulation)
+
+- **Xu & Lovreglio (2023, *Fire Technology*).** This is the most direct
+  wildfire comparison. Seven ML classifiers and logistic regression predict
+  evacuate-or-stay for 270 Kincade Fire households. Every ML model beat the
+  logit, and CART had the best F1, significantly better than the logit. The
+  sample is small.
+  [Springer](https://link.springer.com/10.1007/s10694-023-01363-1),
+  [companion report](https://hazards.colorado.edu/quick-response-report/modeling-evacuation-behavior-in-the-2019-kincade-fire-sonoma-county-california)
+- **Hurricane evacuation (2024, *Int. J. Disaster Risk Science*).** Here the
+  counterpoint holds: an *enhanced*, interpretable logistic regression matches
+  random forest while staying transparent.
+  [Springer](https://link.springer.com/article/10.1007/s13753-024-00541-1)
+- **FLARE (2025 preprint).** A behaviour-theory-guided LLM against
+  theory-informed behavioural models on three wildfire surveys, with about 20%
+  gains. It predicts binary evacuation only.
+  [arXiv 2502.17701](https://arxiv.org/abs/2502.17701)
+- **Regret vs utility.** On 2017 Southern California fire data, random-regret
+  models did not clearly beat random-utility models, because attribute
+  variation was limited.
+
+### 5b. Inside a simulation (the comparison this project makes)
+
+- **Departure-time models in traffic simulation (2024, *TRR*).** Swapping the
+  decision model changed simulated outcomes: the MNL gave wider departure-time
+  dispersion and worse congestion than the alternative choice model. The
+  authors say it was not validated against real evacuations.
+  [SAGE](https://journals.sagepub.com/doi/10.1177/03611981241245993)
+- **Hurricane Irma, Miami-Dade (TU Delft thesis).** A survey-fitted MNL drives
+  an ABM. The MNL alone predicts weakly (F1 0.57).
+  [TU Delft](https://repository.tudelft.nl/file/File_b00886cb-c218-4999-8acb-e156f837c00d)
+- **Land-use ABMs (Waterloo).** A modular ABM swaps in optimizing, stochastic
+  and ML-based decision methods. Alternative methods produce "significantly
+  divergent" land-use paths. ML was most accurate, but its robustness under
+  uncertainty was untested.
+  [UWSpace](https://uwspace.uwaterloo.ca/items/1e01d77e-8c72-4868-9e59-1ebf76dc9200),
+  [related](https://libuwspaceprd02.uwaterloo.ca/handle/10012/4677?show=full)
+- **Comparing Agent Based Learning Models of Land Use Decision Making.** An
+  older comparison of learning rules for land-use agents.
+  [Academia](https://www.academia.edu/10829709/Comparing_Agent_Based_Learning_Models_of_Land_Use_Decision_Making)
+
+### 5c. Large benchmarks from transport (ML vs discrete choice vs LLM)
+
+- **Hundreds of ML models against DCMs** (*Transportation Research Part B*,
+  2024).
+  - ML wins on prediction accuracy.
+  - The *dataset and context* matter more than the model family.
+  - [ScienceDirect](https://www.sciencedirect.com/science/article/abs/pii/S0191261524001851),
+    [preprint](https://eprints.whiterose.ac.uk/id/eprint/218212/1/manuscript_empirical_benchmark.pdf)
+- **Systematic review of 49 mode-choice studies** (2025).
+  - The ML edge is real but often narrow.
+  - DCMs keep the advantage for interpretation and policy analysis.
+  - [ScienceDirect](https://www.sciencedirect.com/science/article/pii/S2590123025041866)
+- **LLMs vs MNL for mode choice** (Nishida et al., 2025, *TRR*).
+  - GPT-4 matches or beats MNL on most datasets.
+  - It takes about 0.75 s per prediction, against microseconds for the MNL.
+  - [SAGE](https://journals.sagepub.com/doi/10.1177/03611981251352499)
+  - Related: fine-tuned local LLMs for mode choice
+    ([arXiv 2507.21432](https://arxiv.org/pdf/2507.21432)), and a 2026
+    comparison of typed or zero-shot LLM decision models against supervised
+    methods ([arXiv 2611.22926](https://arxiv.org/pdf/2611.22926)).
+
+### 5d. Reviews of ML for agent specification
+
+- **Dehkordi, Lechner et al. (2023, *JASSS* 26(1):9).** A structured review of
+  ML used to specify agent behaviour, with guidelines tied to modelling
+  purpose. [JASSS](https://www.jasss.org/26/1/9.html)
+- **Bogner (arXiv 2003.11985).** A systematic review of ML in and for ABMs.
+  [arXiv](https://pdf.arxiv.org/pdf/2003.11985)
+- **Heppenstall et al. (2020, *Geographical Analysis*).** Agent behaviour rules
+  remain the main open challenge, and ML is one way forward.
+  [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC7898830)
+- **Earlier land-use reviews.** Optimization, imitation, heuristics, classifier
+  systems and genetic algorithms all appear as decision methods in ABMs. Direct
+  comparisons between them are rare.
+
+### Takeaways
+
+1. On survey data, ML usually beats logit on prediction, but by small margins.
+   A well-specified logit often closes the gap, and data or context dominate.
+   This is consistent with our M5 result: MNL and GBT both recover the truth's
+   signs, and MNL does better on the stylized facts.
+2. Comparisons *inside a running ABM* are rare. The few that exist show that
+   swapping the decision model changes outcomes materially, and none checks the
+   results against a known truth.
+3. I found no study that puts rules, discrete-choice, ML, LLM and RL agents in
+   the same world under common random numbers. That full comparison is this
+   project's contribution.
+4. A good accuracy score does not imply behaviour that makes sense for policy
+   analysis. This is the argument for judging backends on sign recovery and
+   stylized facts, not only predictive scores.
+
+## 6. FLARE's "RL" next to traditional ABM decision rules
+
+This is a synthesis from general knowledge of the field plus the sources above.
+No new searches were run for it.
+
+**Rules most often used in traditional wildfire and evacuation ABMs:**
+
+| Decision | Typical rule | Where the numbers come from |
+|---|---|---|
+| Evacuate or stay | Threshold on cues or warning level, often PADM-inspired, or a probability from a survey-fitted logit, sometimes with a peer-effect term | Surveys or expert judgement |
+| When to leave | A departure-time ("response") curve, e.g. Rayleigh, Weibull or an S-curve, or a fixed delay after a warning | Past evacuations, surveys |
+| Route and destination | Shortest or fastest path, the familiar route, the nearest exit or shelter, rerouting when a road closes | Network data, assumptions |
+| Mitigation (multi-year) | Expected-utility or cost-benefit rules, heuristics such as "treat if a neighbour did or a fire came close", or a survey-fitted logit | Surveys (e.g. Olsen et al. 2017) |
+| Emotion and contagion | Opinion dynamics, fuzzy cognitive maps, BDI architectures | Theory |
+| Learning across years | Simple reinforcement rules (Bush–Mosteller, Roth–Erev, EWA), imitating successful neighbours, or a risk perception that rises after a fire and decays | Theory, occasionally calibrated |
+
+**Comparison:**
+
+| | Traditional ABM rules | FLARE "memory-based RL" | Conventional RL (spec M7) |
+|---|---|---|---|
+| What is learned | Usually nothing, or one propensity number per action | A store of past wrong predictions, retrieved as prompt examples | Policy-network weights |
+| Learns from | Payoffs inside the simulation (if any learning) | Survey ground truth, offline | Simulated reward over millions of steps |
+| Aim | Descriptive, plausible behaviour | Descriptive: predict what respondents did | Normative: what is optimal |
+| Runs inside a simulation | Yes | No; prediction on survey rows | Yes |
+| Decisions covered | Go or stay, timing, route, mitigation | Go or stay only | Whatever the environment exposes |
+| Interpretable | Fully: parameters and rules | Partly: rationales and retrieved cases, but the LLM is opaque | Poorly |
+| Cost per decision | Microseconds | Seconds plus API cost; several LLM calls | Milliseconds once trained; training is expensive |
+| Reproducible | Yes, seeded | Weak with hosted models; prompts and memory can be logged | Seeded, but varies across training seeds |
+| Main weakness | Hand-set or thinly calibrated rules; little feedback | No dynamics, no interaction, binary only | Reward-driven, not behavioural |
+
+**Takeaways:**
+1. FLARE's "RL" and the learning rules in traditional ABMs are not the same
+   kind of thing.
+   - Bush–Mosteller and Roth–Erev agents update action propensities from
+     payoffs they experience *in the simulation*. This is closer to real RL,
+     and to how residents learn from fire seasons.
+   - FLARE improves a *predictor* offline by remembering its mistakes against
+     survey answers. It is a calibration device, not a model of how agents
+     learn.
+2. FLARE is best read as a competitor to the *calibration step*, i.e. the
+   survey logit that sets traditional ABM rule parameters. It is not a
+   replacement for the agent rules. Its gain over LR, RF and HCM is a gain in
+   predicting a single static choice.
+3. Dropping FLARE into an ABM would need:
+   - timing and route outputs;
+   - cues that change over time;
+   - interaction between agents;
+   - a way to keep the error memory from leaking the evaluation data.
+
+   None of these is in the paper.
+4. The project's backends span this range:
+   - `rules` is the traditional threshold and delay style: Protection Motivation Theory thresholds for mitigation, and a PADM cue threshold plus a geometric delay for evacuation.
+   - `behavioral` is the survey-logit calibration route.
+   - `llm` is the closest relative of FLARE, but without error memory: it is
+     zero-shot, cached and seeded.
+   - M7 is conventional RL.
+
+   A Roth–Erev or Bush–Mosteller learning-rules variant would fill the one gap:
+   cheap, descriptive, in-simulation learning across years.
