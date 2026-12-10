@@ -37,6 +37,8 @@ uv run gye-run -o backend.name=behavioral -o backend.behavioral.variant=gbt --ou
 make llm-demo             # M6: 1-year LLM run (needs `ollama serve`); rerun = cache only
 make train-rl             # M7: PPO, training seeds 0-2 -> models/rl/rl_small_s{0,1,2} (~16 min each)
 make rl-eval              # M7 acceptance -> runs/rl_eval/
+make train-human          # rl_human: 4 penalty strengths x 3 training seeds -> models/rl/rl_human_k*/ (several hours)
+make human-tradeoff       # what acting like people costs (after the scorecard) -> runs/scorecard/human_tradeoff.png
 make scorecard            # every backend on the same axes -> runs/scorecard/scorecard.md
 uv run python analysis/scorecard.py --skip-family llm   # all but the LLM (~3 min)
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
@@ -254,6 +256,18 @@ HPC and the table fills in as cells arrive.
 | rl_s0 | 1/6 | 12.3/28 | 4/10 | −1,145 | 101% | 0.48 | 0.02 | 0.017 | 3×1200 resp.; 5 seeds × 10 yr |
 | rl_s1 | 1.7/6 | 17.3/28 | 7/10 | −1,161 | 101% | 0.48 | 0.02 | 0.016 | 3×1200 resp.; 5 seeds × 10 yr |
 | rl_s2 | 2/6 | 18.3/28 | 5/10 | −1,275 | 98% | 0.62 | 0.04 | 0.016 | 3×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k100_s0 | 2/6 | 20/28 | 6/10 | −2,355 | 78% | 3.80 | 0.02 | 0.023 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k100_s1 | 2/6 | 20/28 | 5/10 | −1,689 | 90% | 0.84 | 0.04 | 0.022 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k100_s2 | 3/6 | 22/28 | 8/10 | −1,166 | 101% | 0.48 | 0.04 | 0.026 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k1000_s0 | 6/6 | 28/28 | 9/10 | −2,806 | 69% | 2.08 | 0.06 | 0.024 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k1000_s1 | 4/6 | 25/28 | 9/10 | −2,756 | 70% | 3.58 | 0.04 | 0.024 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k1000_s2 | 6/6 | 28/28 | 9/10 | −2,425 | 76% | 3.26 | 0.02 | 0.024 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k3000_s0 | 5/6 | 26/28 | 9/10 | −2,605 | 73% | 1.22 | 0.04 | 0.023 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k3000_s1 | 3/6 | 26/28 | 9/10 | −2,584 | 73% | 1.12 | 0.02 | 0.025 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k3000_s2 | 4/6 | 28/28 | 9/10 | −2,790 | 69% | 1.76 | 0.04 | 0.026 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k10000_s0 | 5/6 | 27/28 | 9/10 | −2,784 | 69% | 1.14 | 0.02 | 0.025 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k10000_s1 | 6/6 | 28/28 | 9/10 | −3,116 | 63% | 1.74 | 0.02 | 0.024 | 1×1200 resp.; 5 seeds × 10 yr |
+| rl_human_k10000_s2 | 6/6 | 28/28 | 9/10 | −3,069 | 64% | 1.74 | 0.02 | 0.023 | 1×1200 resp.; 5 seeds × 10 yr |
 | llm_qwen3_4b | 0/6 | 22/28 | – | −6,018 | 7% | 6.00 | 0.00 | 922.428 | 1×120 resp.; 1 seeds × 2 yr |
 
 Reading it:
@@ -283,8 +297,73 @@ Reading it:
   - One seed over 2 years can't be compared with 5 seeds over 10 years. It needs
     the full budget on HPC.
   - About 0.9 s per decision; fallback rate 0.
-- **Training seeds barely matter.** Spread across RL training seeds is sd $71
+- **`rl_human` sits between RL and the behavioral model**: see the next section. Its survey
+  scores use truth seed 0 only.
+- **Training seeds barely matter for plain RL.** Spread across RL training seeds is sd $71
   per household-year (6%); between MNL and GBT it is $165.
+
+## Human-regularised RL (`rl_human`)
+
+An extra backend, not in the spec: RL that is paid to act like people. It maximises
+reward minus λ × KL(policy ‖ behavioral model). λ is in dollars per nat per decision
+(`human.kl_dollars`): the larger it is, the closer the policy stays to people.
+
+> "People" here means the M5 behavioral model, fitted to a **synthetic** survey.
+> `rl_human` is only as human as that model. Plain `rl` stays the normative benchmark.
+
+- **Anchor** (`backends/anchor.py`): the MNL behavioral model as a probability for
+  every action at every decision, with its hidden wait-and-see deadline integrated
+  out. Insurance and moving use the **rule** backend's probabilities, because the
+  survey has no data on them.
+- **Policy**: the network's output is added to the anchor's log-probabilities, so an
+  untrained network *is* the behavioral model.
+- **Training** (`configs/train/ppo_human.yaml`): the RL world, cycling through all
+  eight policy files. Strengths $100, $1,000, $3,000 and $10,000, three training
+  seeds each, about 40 min per policy with four running at once. In a pilot, $30,000
+  and up stayed almost purely human.
+- **Loading** refuses a plain policy as `rl_human`, the reverse, and a policy whose
+  behavioral model has since been refitted.
+
+Results (`make human-tradeoff`; means over three training seeds; reward on 30 paired
+world seeds × 10 years; survey on truth seed 0, the population it was trained to imitate):
+
+| policy | reward / hh-yr | gap closed | facts | signs | JSD fire choice | delay error (min) | policy effects | harm / yr | homes lost / yr |
+|---|---|---|---|---|---|---|---|---|---|
+| plain RL | −1,349 | 100% | 1.3/6 | 15.7/28 | 0.097 | 15.1 | 5.3/10 | 0.02 | 0.7 |
+| rl_human $100 | −1,867 | 90% | 2.3/6 | 20.7/28 | 0.065 | 58.8 | 6.3/10 | 0.03 | 1.8 |
+| rl_human $1,000 | −2,480 | 78% | 5.3/6 | 27.0/28 | 0.012 | 2.6 | 9.0/10 | 0.03 | 2.4 |
+| rl_human $3,000 | −2,601 | 76% | 4.0/6 | 26.7/28 | 0.007 | 2.0 | 9.0/10 | 0.02 | 1.5 |
+| rl_human $10,000 | −2,862 | 71% | 5.7/6 | 27.7/28 | 0.009 | 2.0 | 9.0/10 | 0.03 | 1.7 |
+| behavioral model | −4,517 | 39% | 6.0/6 | 28.0/28 | 0.000 | 1.4 | 10.0/10 | 0.11 | 2.0 |
+
+Reading it:
+
+- **A small departure from people buys a lot.** At $10,000 the policy recovers 27.7 of
+  28 survey signs and gains $1,655 per household-year over the behavioral model. All
+  nine policies at $1,000 and up beat it; each 95% interval is above $1,100.
+- **Part of that gain rests on a guess.** At $10,000, $660 of it comes from moving
+  less and $638 from less harm; $345 is smaller uninsured losses and $114 cheaper
+  mitigation, less $101 in extra premiums. "How often people move" is the rule
+  backend's guess, not survey data, so treat the $660 as the weakest part.
+- **At $1,000, private reward and public outcomes part ways.** Households insure and
+  mitigate less, so reward is better but 2.4 homes burn a year, against 2.0 under the
+  behavioral model and 1.5 at $3,000.
+- **$100 is neither one thing nor the other.** Its three seeds land in different places
+  (79–97% of the gap, 5–8 policy effects) and training had not clearly settled.
+- **9 of 10 policy effects, every time from $1,000 up.** The miss is "early warning
+  reduces harm". Harm is rare under these policies (1–3 people in eight 10-year runs,
+  9 under the behavioral model), and the same people are caught either way.
+  Don't credit the penalty alone for beating plain RL (5.3): `rl_human` was trained on
+  these policies and plain RL on none.
+- **It does not transfer to other populations.** Truth seeds 1 and 2 have people who
+  wait 68 and 42 minutes on average, not 19. From $1,000 up, these policies miss those
+  delays by about 50 and 24 minutes (2–3 at home). Refit the behavioral model and
+  retrain for a new population.
+- The scorecard's gap figures differ because it uses 5 world seeds. The behavioral
+  model's reward hangs on rare, costly harm, so it needs more: 24% of the gap there,
+  39% here.
+
+Default policy: `rl_human_k10000_s0` (`backend.rl_human.model_dir`).
 
 ## Judgment calls to review
 
@@ -436,6 +515,20 @@ Added in M6:
     2 years, no policy axis), at ~1 s per decision. Its row is marked, and a truth
     row on the same 120 respondents shows what that sample can detect. On HPC, drop
     the `budget:` block in `configs/scorecard/default.yaml`.
+41. **`rl_human` departs from the spec**, which uses RL only as a normative benchmark.
+    It is a separate backend with its own framing in the manifest; `rl` is unchanged.
+42. **Penalty in dollars per nat**, applied to every decision of every agent type. The
+    four strengths come from a one-seed pilot.
+43. **Anchor for insurance and moving = the rule backend**, as the survey doesn't cover
+    them. Their human-likeness is an assumption.
+44. **`human.lapse` = 0.001**: that share of uniform probability is mixed into the anchor,
+    so the penalty stays finite where the behavioral model says "never".
+45. **`rl_human` trains on the same eight policies the policy axis tests**, with other
+    world seeds. It shows learned responses to known policies, not to new ones.
+46. **`rl_human` is surveyed on truth seed 0 only.** The behavioral models are refit to
+    each truth seed and these policies are not. This was set after a first run on all
+    three seeds showed a delay error of about 25 min; the results above say what
+    happens on the other two.
 
 ## Observations from the rule baseline
 

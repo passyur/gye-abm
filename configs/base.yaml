@@ -467,7 +467,7 @@ policy:
     share_covered: 0.0
     required_ds: basic
 backend:
-  # Decision backend: rules | random | behavioral | llm | rl.
+  # Decision backend: rules | random | behavioral | llm | rl | rl_human.
   name: rules
   rules:
     # [PLACEHOLDER] Threat boost from prior fire experience.
@@ -584,6 +584,11 @@ backend:
     model_dir: models/rl/rl_small_s0
     # Take the most likely allowed action instead of sampling from the policy.
     deterministic: false
+  rl_human:
+    # Directory of a policy trained with `human`.
+    model_dir: models/rl/rl_human_k10000_s0
+    # Where the behavioral model it was trained against lives now (null = the path recorded in training). Must be the same model version.
+    anchor_dir: null
 reward:
   # [PLACEHOLDER] Dollar weight of one person caught in place or entrapped (harm proxy).
   harm_per_person: 1000000

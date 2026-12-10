@@ -58,6 +58,9 @@ CAVEATS = (
     "on the survey and policy axes they meet inputs they never saw in training.",
     "Rows with a reduced budget (fewer respondents, seeds or years) are marked; "
     "compare them with the truth row of the same size.",
+    "Human-regularised RL (`rl_human_k*`, penalty in $ per nat) is pulled toward a behavioral "
+    "model fitted to synthetic survey answers, so it is only as human as that model. It was "
+    "trained on every policy in the policy axis; plain RL was trained on none.",
 )
 
 OUTCOME_KEYS = (

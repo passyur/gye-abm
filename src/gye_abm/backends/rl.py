@@ -17,11 +17,13 @@ from typing import Any
 
 import numpy as np
 
-from gye_abm.agents.actions import ActionMask
+from gye_abm.agents.actions import Action, ActionMask
 from gye_abm.agents.observation import Observation
+from gye_abm.backends.anchor import HumanAnchor
 from gye_abm.backends.base import BaseBackend, Decision, RngArg
+from gye_abm.config import Config, RLHumanConfig
 from gye_abm.render.rl_features import ACTIONS, N_ACTIONS, mask_vector, rl_obs
-from gye_abm.rl.policy import FRAMING, PolicySet
+from gye_abm.rl.policy import FRAMING, HUMAN_FRAMING, PolicySet
 
 
 class RLBackend(BaseBackend):
@@ -37,7 +39,20 @@ class RLBackend(BaseBackend):
 
     @classmethod
     def from_dir(cls, path: str | Path, *, deterministic: bool = False) -> RLBackend:
-        return cls(PolicySet.load(path), deterministic=deterministic, model_dir=str(path))
+        pols = PolicySet.load(path)
+        if pols.meta.get("human"):
+            raise ValueError(
+                f"{path} is a human-regularised policy: its network only adjusts the behavioral "
+                "model. Run it with backend.name=rl_human and backend.rl_human.model_dir."
+            )
+        return cls(pols, deterministic=deterministic, model_dir=str(path))
+
+    def _prior(self, obs: list[Observation], masks: list[ActionMask]) -> np.ndarray | None:
+        """Log-probabilities the network adjusts (none for plain RL)."""
+        return None
+
+    def _commit(self, obs: list[Observation], actions: list[Action]) -> None:
+        return None
 
     def decide(self, obs: Observation, mask: ActionMask, rng: np.random.Generator) -> Decision:
         return self.decide_batch([obs], [mask], [rng])[0]
@@ -56,22 +71,29 @@ class RLBackend(BaseBackend):
         X = np.stack([rl_obs(o) for o in obs])
         M = np.stack([mask_vector(m) for m in masks])
         G = np.stack([g.gumbel(size=N_ACTIONS) for g in rngs])  # fixed draws per decision
+        B = self._prior(obs, masks)
         groups: dict[str, list[int]] = defaultdict(list)
         for i, o in enumerate(obs):
             groups[o.profile.agent_type].append(i)
         out: list[Decision | None] = [None] * n
         for t, idx in groups.items():
             a, _, logp = self.policies.act(
-                t, X[idx], M[idx], None if self.deterministic else G[idx]
+                t,
+                X[idx],
+                M[idx],
+                None if self.deterministic else G[idx],
+                None if B is None else B[idx],
             )
             for j, i in enumerate(idx):
                 allowed = np.flatnonzero(M[i])
                 out[i] = Decision(
                     ACTIONS[int(a[j])],
                     probs={ACTIONS[k]: float(np.exp(logp[j, k])) for k in allowed},
-                    meta={"source": "rl", "policy": t},
+                    meta={"source": self.name, "policy": t},
                 )
-        return [d for d in out if d is not None]
+        done = [d for d in out if d is not None]
+        self._commit(obs, [d.action for d in done])
+        return done
 
     def info(self) -> dict[str, Any]:
         m = self.policies.meta
@@ -85,4 +107,52 @@ class RLBackend(BaseBackend):
             "renderer_fingerprint": m.get("renderer_fingerprint"),
             "train_seed": m.get("train_seed"),
             "iterations": m.get("iterations_done"),
+        }
+
+
+class HumanRLBackend(RLBackend):
+    """Human-regularised RL: the behavioral model's probabilities times a learned
+    adjustment, trained to maximise reward minus a KL penalty for departing from
+    the behavioral model (``train/train_rl.py`` with a ``human`` section).
+
+    Not the normative benchmark (that is ``rl``), and only as descriptive as the
+    survey the behavioral model was fitted to. Always sampled: taking the most
+    likely action would turn a small chance of leaving per tick into never leaving.
+    """
+
+    name = "rl_human"
+
+    def __init__(self, policies: PolicySet, anchor: HumanAnchor, *, model_dir: str | None) -> None:
+        super().__init__(policies, model_dir=model_dir)
+        self.anchor = anchor
+        self.name = "rl_human"
+
+    @classmethod
+    def from_config(cls, cfg: Config, rh: RLHumanConfig) -> HumanRLBackend:
+        pols = PolicySet.load(rh.model_dir)
+        h = pols.meta.get("human")
+        if not h:
+            raise ValueError(f"{rh.model_dir} is a plain RL policy; run it with backend.name=rl")
+        anchor = HumanAnchor.from_config(
+            cfg, rh.anchor_dir or h["anchor_dir"], variant=h["variant"], lapse=h["lapse"]
+        )
+        if anchor.version != h["anchor_version"]:
+            raise ValueError(
+                f"{rh.model_dir} was trained against behavioral model {h['anchor_version']}, "
+                f"but {rh.anchor_dir or h['anchor_dir']} holds {anchor.version}. "
+                "Refit that model or retrain."
+            )
+        return cls(pols, anchor, model_dir=rh.model_dir)
+
+    def _prior(self, obs: list[Observation], masks: list[ActionMask]) -> np.ndarray | None:
+        return self.anchor.log_probs(obs, masks)
+
+    def _commit(self, obs: list[Observation], actions: list[Action]) -> None:
+        self.anchor.commit(obs, actions)
+
+    def info(self) -> dict[str, Any]:
+        return {
+            **super().info(),
+            "framing": HUMAN_FRAMING,
+            "human": self.policies.meta.get("human"),
         }

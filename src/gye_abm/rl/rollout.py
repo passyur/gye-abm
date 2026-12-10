@@ -12,6 +12,13 @@ Each decision's reward is everything the model charged that household until its
 next decision (or until it left). A tourist whose season ends finishes with value
 0. Truncated households (moved, turnover, or still present when the run ends)
 bootstrap from the critic's value of what they would see next year.
+
+Human-regularised RL (``human`` given): the policy is the human anchor's
+log-probabilities plus the network's adjustment, and departing from the anchor
+costs ``kl_dollars`` per nat. A decision's own KL is the same whichever action is
+drawn, so it enters the loss directly (:func:`gye_abm.rl.ppo.ppo_update`); what
+the *next* decision will cost in KL is charged here, discounted, to the decision
+that led there. The critic therefore values a state net of later penalties.
 """
 
 from __future__ import annotations
@@ -22,8 +29,9 @@ from typing import Any
 
 import numpy as np
 
+from gye_abm.backends.anchor import HumanAnchor, kl
 from gye_abm.config import Config
-from gye_abm.render.rl_features import IDLE_ACTION, N_ACTIONS
+from gye_abm.render.rl_features import ACTIONS, IDLE_ACTION, N_ACTIONS
 from gye_abm.rl.env import GYEParallelEnv
 from gye_abm.rl.policy import TYPES, PolicySet
 
@@ -51,6 +59,8 @@ class _Step:
     logp: float
     v: float
     t: float
+    prior: np.ndarray
+    kl: float = 0.0
     r: float = 0.0
 
 
@@ -72,6 +82,7 @@ class Samples:
     logp: np.ndarray
     adv: np.ndarray
     ret: np.ndarray
+    prior: np.ndarray  # human log-probabilities; zeros for plain RL
 
     @classmethod
     def empty(cls, n_features: int) -> Samples:
@@ -82,13 +93,14 @@ class Samples:
             np.zeros(0, np.float32),
             np.zeros(0, np.float32),
             np.zeros(0, np.float32),
+            np.zeros((0, N_ACTIONS), np.float32),
         )
 
     @staticmethod
     def concat(parts: list[Samples]) -> Samples:
         return Samples(*(np.concatenate([getattr(p, f) for p in parts]) for f in Samples.FIELDS))
 
-    FIELDS = ("x", "m", "a", "logp", "adv", "ret")
+    FIELDS = ("x", "m", "a", "logp", "adv", "ret", "prior")
 
 
 def gae(
@@ -124,31 +136,59 @@ def run_episode(
     gamma_year: float,
     lam: float,
     reward_scale: float,
+    anchor: HumanAnchor | None = None,
+    kl_dollars: float = 0.0,
 ) -> tuple[dict[str, Samples], dict[str, Any]]:
     env = GYEParallelEnv(cfg, years=years)
     rng = np.random.default_rng(sample_seed)
     trajs: dict[str, _Traj] = {}
     dropped = 0.0
     n_decisions = 0
+    kl_total = 0.0
     obs, infos = env.reset(seed=world_seed)
     while env.agents:
         actions = dict.fromkeys(env.agents, IDLE_ACTION)
         by_type: dict[str, list[str]] = defaultdict(list)
         for n in env.deciding:
             by_type[infos[n]["agent_type"]].append(n)
+        batch_obs, batch_masks = env.batch
+        prior_of: dict[str, np.ndarray] = {}
+        if anchor is not None:
+            prior_of = dict(
+                zip(env.deciding, anchor.log_probs(batch_obs, batch_masks), strict=True)
+            )
         for t, names in by_type.items():
             X = np.stack([obs[n]["observation"] for n in names])
             M = np.stack([obs[n]["action_mask"] for n in names])
             G = rng.gumbel(size=(len(names), N_ACTIONS))
-            a, lp, _ = policies.act(t, X, M, G)
+            if anchor is None:
+                B = np.zeros((len(names), N_ACTIONS), np.float32)
+                a, lp, _ = policies.act(t, X, M, G)
+                K = np.zeros(len(names))
+            else:
+                B = np.stack([prior_of[n] for n in names])
+                a, lp, logp = policies.act(t, X, M, G, B)
+                K = kl(logp, B, M)
+                kl_total += float(K.sum())
             v = policies[t].value(X)
             for j, n in enumerate(names):
                 tr = trajs.setdefault(n, _Traj(t))
                 tr.steps.append(
-                    _Step(X[j], M[j], int(a[j]), float(lp[j]), float(v[j]), infos[n]["time"])
+                    _Step(
+                        X[j],
+                        M[j],
+                        int(a[j]),
+                        float(lp[j]),
+                        float(v[j]),
+                        infos[n]["time"],
+                        B[j],
+                        float(K[j]),
+                    )
                 )
                 actions[n] = int(a[j])
             n_decisions += len(names)
+        if anchor is not None:
+            anchor.commit(batch_obs, [ACTIONS[actions[n]] for n in env.deciding])
         obs, rewards, _, truncs, infos = env.step(actions)
         for n, r in rewards.items():
             if r == 0.0:
@@ -170,6 +210,9 @@ def run_episode(
         rew = np.array([x.r for x in s])
         val = np.array([x.v for x in s])
         tim = np.array([x.t for x in s])
+        if kl_dollars > 0 and len(s) > 1:
+            later = gamma_year ** np.diff(tim) * np.array([x.kl for x in s[1:]])
+            rew[:-1] -= kl_dollars / reward_scale * later
         adv, ret = gae(rew, val, tim, tr.end_value, tr.end_time, gamma_year, lam)
         parts[tr.agent_type].append(
             Samples(
@@ -179,6 +222,7 @@ def run_episode(
                 np.array([x.logp for x in s], np.float32),
                 adv.astype(np.float32),
                 ret.astype(np.float32),
+                np.stack([x.prior for x in s]),
             )
         )
     nf = int(next(iter(obs.values()))["observation"].shape[0]) if obs else 0
@@ -190,6 +234,7 @@ def run_episode(
         decisions=n_decisions,
         dropped_reward=dropped,
         unassigned_reward=env.unassigned_reward,
+        human_kl=kl_total / max(n_decisions, 1),
     )
     env.close()
     return out, stats
@@ -199,6 +244,12 @@ def rollout_worker(job: dict[str, Any]) -> tuple[dict[str, Samples], dict[str, A
     """Process-pool entry point: rebuild config and policy, play one episode."""
     cfg = Config.model_validate(job["cfg"])
     pols = PolicySet.from_arrays(job["arrays"], tuple(job["hidden"]), {})
+    h = job.get("human")
+    anchor = (
+        HumanAnchor.from_config(cfg, h["anchor_dir"], variant=h["variant"], lapse=h["lapse"])
+        if h
+        else None
+    )
     return run_episode(
         cfg,
         pols,
@@ -208,4 +259,6 @@ def rollout_worker(job: dict[str, Any]) -> tuple[dict[str, Samples], dict[str, A
         gamma_year=job["gamma_year"],
         lam=job["lam"],
         reward_scale=job["reward_scale"],
+        anchor=anchor,
+        kl_dollars=h["kl_dollars"] if h else 0.0,
     )

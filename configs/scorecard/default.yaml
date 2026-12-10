@@ -45,6 +45,60 @@ backends:
   rl_s2:
     family: rl
     overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_small_s2]
+  # Human-regularised RL: `k` is the penalty in $ per nat for departing from the
+  # behavioral model (configs/train/ppo_human.yaml). One family per strength, so the
+  # spread table shows training seeds. Trained on every policy; `rl` was not.
+  # Trained to imitate the people of truth seed 0 (models/behavioral/truth_s0). The other truth
+  # seeds are different populations (mean stated delay 19, 68 and 42 min), and these policies are
+  # not refit to them as the behavioral models are, so their survey axis is truth seed 0 only.
+  rl_human_k100_s0:
+    family: rl_human_k100
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k100_s0]
+    budget: {truth_seeds: [0]}
+  rl_human_k100_s1:
+    family: rl_human_k100
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k100_s1]
+    budget: {truth_seeds: [0]}
+  rl_human_k100_s2:
+    family: rl_human_k100
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k100_s2]
+    budget: {truth_seeds: [0]}
+  rl_human_k1000_s0:
+    family: rl_human_k1000
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k1000_s0]
+    budget: {truth_seeds: [0]}
+  rl_human_k1000_s1:
+    family: rl_human_k1000
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k1000_s1]
+    budget: {truth_seeds: [0]}
+  rl_human_k1000_s2:
+    family: rl_human_k1000
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k1000_s2]
+    budget: {truth_seeds: [0]}
+  rl_human_k3000_s0:
+    family: rl_human_k3000
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k3000_s0]
+    budget: {truth_seeds: [0]}
+  rl_human_k3000_s1:
+    family: rl_human_k3000
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k3000_s1]
+    budget: {truth_seeds: [0]}
+  rl_human_k3000_s2:
+    family: rl_human_k3000
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k3000_s2]
+    budget: {truth_seeds: [0]}
+  rl_human_k10000_s0:
+    family: rl_human_k10000
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k10000_s0]
+    budget: {truth_seeds: [0]}
+  rl_human_k10000_s1:
+    family: rl_human_k10000
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k10000_s1]
+    budget: {truth_seeds: [0]}
+  rl_human_k10000_s2:
+    family: rl_human_k10000
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k10000_s2]
+    budget: {truth_seeds: [0]}
   llm_qwen3_4b:
     family: llm
     overrides: [backend.name=llm, backend.llm.model=qwen3:4b]

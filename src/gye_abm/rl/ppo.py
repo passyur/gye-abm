@@ -21,7 +21,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import torch
@@ -29,13 +29,34 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 from torch import nn
 
+from gye_abm.backends.anchor import HumanAnchor
 from gye_abm.config import Config, load_config
 from gye_abm.render.rl_features import N_ACTIONS, N_FEATURES
-from gye_abm.rl.policy import TYPES, PolicySet
+from gye_abm.rl.policy import HUMAN_FRAMING, TYPES, PolicySet
 from gye_abm.rl.rollout import Samples, rollout_worker
 
 log = logging.getLogger(__name__)
 PH = "[PLACEHOLDER] "
+
+
+class HumanConfig(BaseModel):
+    """Human-regularised RL: maximise reward - kl_dollars * KL(policy || behavioral model)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    anchor_dir: str = Field(
+        "models/behavioral/truth_s0", description="Fitted behavioral model to stay close to."
+    )
+    variant: Literal["mnl", "gbt"] = Field("mnl", description="Which fitted form is the anchor.")
+    kl_dollars: float = Field(
+        ...,
+        gt=0,
+        description=PH + "Penalty in $ per nat of departure, per decision. Large = the "
+        "behavioral model; small = plain RL.",
+    )
+    lapse: float = Field(
+        1e-3, gt=0, lt=1, description=PH + "Uniform share mixed into the anchor (keeps KL finite)."
+    )
 
 
 class PPOConfig(BaseModel):
@@ -47,6 +68,14 @@ class PPOConfig(BaseModel):
         description="Simulation config files (merged in order) for training worlds.",
     )
     env_overrides: list[str] = Field(default_factory=list, description="key.path=value overrides.")
+    policy_configs: list[str] = Field(
+        default_factory=list,
+        description="Policy files cycled over training episodes (empty = the env config's own "
+        "policy), so the agent meets every policy in training.",
+    )
+    human: HumanConfig | None = Field(
+        None, description="Set to train human-regularised RL (backend rl_human)."
+    )
     train_years: int = Field(5, ge=1, description=PH + "Years per training episode.")
     iterations: int = Field(120, ge=1, description=PH + "PPO iterations.")
     episodes_per_iter: int = Field(8, ge=1, description=PH + "Episodes collected per iteration.")
@@ -79,6 +108,14 @@ class PPOConfig(BaseModel):
     def env_config(self) -> Config:
         return load_config(self.env_configs, self.env_overrides)
 
+    def episode_configs(self) -> list[Config]:
+        """One config per entry of ``policy_configs`` (or just the env config)."""
+        if not self.policy_configs:
+            return [self.env_config()]
+        return [
+            load_config([*self.env_configs, p], self.env_overrides) for p in self.policy_configs
+        ]
+
     def world_seed(self, train_seed: int, iteration: int, k: int) -> int:
         s = self.world_seed_base + train_seed * 100_000 + iteration * self.episodes_per_iter + k
         if s in set(self.eval_seeds):
@@ -92,7 +129,11 @@ def load_ppo_config(path: str | Path | None, overrides: list[str] | None = None)
         data = yaml.safe_load(Path(path).read_text()) or {}
     for o in overrides or []:
         k, v = o.split("=", 1)
-        data[k] = yaml.safe_load(v)
+        *parents, leaf = k.split(".")
+        node = data
+        for part in parents:
+            node = node.setdefault(part, {})
+        node[leaf] = yaml.safe_load(v)
     return PPOConfig.model_validate(data)
 
 
@@ -159,15 +200,23 @@ def ppo_update(
     old = torch.from_numpy(s.logp)
     ret = torch.from_numpy(s.ret)
     adv = torch.from_numpy(s.adv)
-    adv = (adv - adv.mean()) / (adv.std() + 1e-8) if n > 1 else adv * 0
+    prior = torch.from_numpy(s.prior)
+    sd = float(adv.std()) + 1e-8 if n > 1 else 1.0
+    adv = (adv - adv.mean()) / sd if n > 1 else adv * 0
+    # The advantages are divided by their sd, so the penalty is too: the trade-off
+    # between dollars and nats stays what ``kl_dollars`` says. The KL term also
+    # replaces the entropy bonus (which would pull toward uniform, not toward people).
+    kl_coef = cfg.human.kl_dollars / cfg.reward_scale / sd if cfg.human else 0.0
+    ent_coef = 0.0 if cfg.human else cfg.ent_coef
     mb = min(cfg.minibatch, n)
     stats: dict[str, list[float]] = {"pg": [], "vf": [], "ent": [], "kl": [], "clipfrac": []}
+    stats["human_kl"] = []
     stop = False
     for _ in range(cfg.epochs):
         perm = torch.randperm(n, generator=gen)
         for start in range(0, n, mb):
             i = perm[start : start + mb]
-            logits = net.actor(x[i]).masked_fill(~mask[i], -1e9)
+            logits = (net.actor(x[i]) + prior[i]).masked_fill(~mask[i], -1e9)
             logp_all = torch.log_softmax(logits, dim=1)
             logp = logp_all.gather(1, act[i, None])[:, 0]
             ratio = torch.exp(logp - old[i])
@@ -178,7 +227,11 @@ def ppo_update(
             ent = -(p * logp_all.masked_fill(~mask[i], 0.0)).sum(1).mean()
             v = net.critic(x[i])[:, 0]
             vf = 0.5 * ((v - ret[i]) ** 2).mean()
-            loss = pg + cfg.vf_coef * vf - cfg.ent_coef * ent
+            loss = pg + cfg.vf_coef * vf - ent_coef * ent
+            if cfg.human:
+                human = (p * (logp_all - prior[i]).masked_fill(~mask[i], 0.0)).sum(1).mean()
+                loss = loss + kl_coef * human
+                stats["human_kl"].append(float(human.detach()))
             opt.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(net.parameters(), cfg.max_grad_norm)
@@ -214,6 +267,8 @@ def train(
     gen = torch.Generator().manual_seed(train_seed)
     env_cfg = cfg.env_config()
     env_dump = env_cfg.model_dump(mode="json")
+    episode_dumps = [c.model_dump(mode="json") for c in cfg.episode_configs()]
+    human = cfg.human.model_dump(mode="json") if cfg.human else None
     hidden = tuple(cfg.hidden)
     pols = PolicySet.init(hidden, seed=train_seed)
     nets = nets_from_policy(pols)
@@ -225,6 +280,12 @@ def train(
         "reward": env_dump["reward"],
         "env_config": env_dump,
     }
+    if cfg.human:
+        anchor = HumanAnchor.from_config(
+            env_cfg, cfg.human.anchor_dir, variant=cfg.human.variant, lapse=cfg.human.lapse
+        )
+        meta["framing"] = HUMAN_FRAMING
+        meta["human"] = {**cfg.human.model_dump(mode="json"), "anchor_version": anchor.version}
     pool = ProcessPoolExecutor(max_workers=cfg.workers) if cfg.workers > 1 else None
     try:
         for it in range(cfg.iterations):
@@ -232,7 +293,8 @@ def train(
             arrays = pols.to_arrays()
             jobs = [
                 {
-                    "cfg": env_dump,
+                    "cfg": episode_dumps[(it * cfg.episodes_per_iter + k) % len(episode_dumps)],
+                    "human": human,
                     "arrays": arrays,
                     "hidden": list(hidden),
                     "years": cfg.train_years,

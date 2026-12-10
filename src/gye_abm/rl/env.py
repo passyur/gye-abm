@@ -129,6 +129,7 @@ class GYEParallelEnv(ParallelEnv):
         self._bridge: _Bridge | None = None
         self._batch: list[str] = []
         self._batch_masks: list[ActionMask] = []
+        self._batch_obs: list[Observation] = []
         self._by_name: dict[str, Household] = {}
         self.unassigned_reward = 0.0
         self.done = True
@@ -232,7 +233,7 @@ class GYEParallelEnv(ParallelEnv):
         infos: dict[str, Any] = {}
         terms: dict[str, bool] = {}
         truncs: dict[str, bool] = {}
-        self._batch, self._batch_masks = [], []
+        self._batch, self._batch_masks, self._batch_obs = [], [], []
 
         if msg[0] == "decide":
             batch_obs: list[Observation] = msg[1]
@@ -245,6 +246,7 @@ class GYEParallelEnv(ParallelEnv):
                 deciding[n] = (o, m)
                 self._batch.append(n)
                 self._batch_masks.append(m)
+                self._batch_obs.append(o)
             for n, a in live.items():
                 if n in deciding:
                     o, m = deciding[n]
@@ -318,6 +320,11 @@ class GYEParallelEnv(ParallelEnv):
     def deciding(self) -> list[str]:
         """Agents that decide at the current step, in batch order."""
         return list(self._batch)
+
+    @property
+    def batch(self) -> tuple[list[Observation], list[ActionMask]]:
+        """The model's own observations and masks behind :attr:`deciding` (same order)."""
+        return list(self._batch_obs), list(self._batch_masks)
 
     @staticmethod
     def noop() -> int:

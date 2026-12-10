@@ -39,6 +39,12 @@ FRAMING = (
 )
 
 
+HUMAN_FRAMING = (
+    "Human-regularised RL: the reward pulls toward what is optimal, a KL penalty pulls "
+    "toward the fitted behavioral model. It is only as human as that model and its data."
+)
+
+
 @dataclass
 class MLP:
     """tanh hidden layers, linear output. ``layers`` = [(W, b), ...], W is (in, out)."""
@@ -113,13 +119,16 @@ class PolicySet:
         x: np.ndarray,
         mask: np.ndarray,
         gumbel: np.ndarray | None,
+        prior: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Actions, their log-probabilities and the full masked log-probs.
 
         ``gumbel`` (n, N_ACTIONS) samples by Gumbel-max; ``None`` takes the most
-        likely allowed action.
+        likely allowed action. ``prior`` (human log-probabilities, same shape) makes
+        the network a learned adjustment: policy = softmax(prior + network).
         """
-        logp = log_softmax(masked_logits(self[agent_type].logits(x), mask))
+        z0 = self[agent_type].logits(x)
+        logp = log_softmax(masked_logits(z0 if prior is None else z0 + prior, mask))
         z = logp if gumbel is None else logp + gumbel
         z = np.where(mask.astype(bool), z, -np.inf)
         a = z.argmax(axis=1)

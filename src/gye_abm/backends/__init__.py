@@ -5,7 +5,7 @@ from __future__ import annotations
 from gye_abm.backends.base import BaseBackend, Decision, DecisionBackend
 from gye_abm.backends.behavioral import BehavioralBackend
 from gye_abm.backends.llm import LLMBackend
-from gye_abm.backends.rl import RLBackend
+from gye_abm.backends.rl import HumanRLBackend, RLBackend
 from gye_abm.backends.rules import RuleBackend
 from gye_abm.backends.simple import RandomBackend, ReplayBackend
 from gye_abm.config import Config
@@ -15,6 +15,7 @@ __all__ = [
     "BehavioralBackend",
     "Decision",
     "DecisionBackend",
+    "HumanRLBackend",
     "LLMBackend",
     "RLBackend",
     "RandomBackend",
@@ -44,4 +45,8 @@ def make_backend(cfg: Config) -> BaseBackend:
         return RLBackend.from_dir(
             cfg.backend.rl.model_dir, deterministic=cfg.backend.rl.deterministic
         )
-    raise ValueError(f"unknown backend {name!r} (available: rules, random, behavioral, llm, rl)")
+    if name == "rl_human":
+        return HumanRLBackend.from_config(cfg, cfg.backend.rl_human)
+    raise ValueError(
+        f"unknown backend {name!r} (available: rules, random, behavioral, llm, rl, rl_human)"
+    )

@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit recovery llm-demo train-rl rl-eval scorecard clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff clean
 
 install:
 	uv sync
@@ -66,6 +66,16 @@ train-rl:
 # M7 acceptance: trained policies vs rules on held-out eval seeds, plus training-seed spread.
 rl-eval:
 	uv run python analysis/rl_eval.py -c configs/train/ppo_small.yaml
+
+# Human-regularised RL: one policy per penalty strength ($ per nat) and training seed.
+train-human:
+	for k in 100 1000 3000 10000; do for s in 0 1 2; do \
+		uv run python train/train_rl.py -c configs/train/ppo_human.yaml \
+			-o name=rl_human_k$$k -o human.kl_dollars=$$k --train-seed $$s; done; done
+
+# Reward against human-likeness by penalty strength (reads the scorecard).
+human-tradeoff:
+	uv run python analysis/human_tradeoff.py
 
 # Cross-paradigm scorecard: every backend on the same axes, seeds and world (cached cells).
 scorecard:

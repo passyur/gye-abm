@@ -612,14 +612,29 @@ class RLConfig(_Base):
     )
 
 
+class RLHumanConfig(_Base):
+    """Human-regularised RL backend: a learned adjustment to the behavioral model."""
+
+    model_dir: str = Field(
+        "models/rl/rl_human_k10000_s0", description="Directory of a policy trained with `human`."
+    )
+    anchor_dir: str | None = Field(
+        None,
+        description="Where the behavioral model it was trained against lives now "
+        "(null = the path recorded in training). Must be the same model version.",
+    )
+
+
 class BackendConfig(_Base):
     name: str = Field(
-        "rules", description="Decision backend: rules | random | behavioral | llm | rl."
+        "rules",
+        description="Decision backend: rules | random | behavioral | llm | rl | rl_human.",
     )
     rules: RulesConfig = Field(default_factory=RulesConfig)
     behavioral: BehavioralConfig = Field(default_factory=BehavioralConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
     rl: RLConfig = Field(default_factory=RLConfig)
+    rl_human: RLHumanConfig = Field(default_factory=RLHumanConfig)
 
 
 class RewardConfig(_Base):
