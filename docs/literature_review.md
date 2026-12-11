@@ -5,6 +5,13 @@ brief scan, not a systematic review: about ten web searches. Most claims below
 come from abstracts, project pages and search summaries rather than full texts.
 Items marked *(preprint)* are not peer reviewed. Check details before citing.
 
+**Citation check, 2026-12-10** (section 5 and FLARE only). Corrected: the authors of the ML-in-ABM
+review (5d), what arXiv 2611.22926 compares (5c), the year of Heppenstall et al., what the
+transport benchmark concludes, and that the departure-time study is about hurricanes. Still
+unconfirmed: the GPT-4 and timing claims for Nishida et al., and whether every ML model beat the
+logit in Xu & Lovreglio. Journal pages mostly refused to load, so these checks used abstracts,
+repositories and one full text (FLARE). Sections 1 and 2 have not been checked.
+
 ## Summary
 
 - **Two worlds of wildfire ABMs.**
@@ -21,7 +28,7 @@ Items marked *(preprint)* are not peer reviewed. Check details before citing.
 - **ML vs logit.**
   - ML usually predicts survey choices a little better (Kincade: CART beat LR),
     but the edge is narrow.
-  - The dataset matters more than the model, and a good logit often catches
+  - The dataset matters as well as the model, and a good logit often catches
     up.
   - Comparisons are almost all offline. The few done inside a running ABM show
     the choice of decision model changes outcomes a lot.
@@ -38,8 +45,8 @@ Items marked *(preprint)* are not peer reviewed. Check details before citing.
   - Known failure modes: the persona dominates, socially desirable drift, and
     cultural bias.
 - **FLARE (LLM prediction of wildfire evacuation, 2025 preprint).**
-  - It predicts evacuate or stay from surveys, with 0.895 accuracy against 0.70
-    to 0.74 for LR, RF and hybrid choice models.
+  - It predicts evacuate or stay from surveys, with 0.895 accuracy against 0.697
+    (LR), 0.735 (RF) and 0.732 (hybrid choice).
   - Its decision model is PADM reduced to threat then risk, as structured
     prompts plus LLM-written perception scores grounded in survey data. There
     is no utility function.
@@ -379,12 +386,11 @@ abstracts and summaries only.
 
 - **Xu & Lovreglio (2023, *Fire Technology*).** This is the most direct
   wildfire comparison. Seven ML classifiers and logistic regression predict
-  evacuate-or-stay for 270 Kincade Fire households. Every ML model beat the
-  logit, and CART had the best F1, significantly better than the logit. The
-  sample is small.
+  evacuate-or-stay for 270 Kincade Fire households. CART did best; that every ML
+  model beat the logit is *not confirmed*. The sample is small.
   [Springer](https://link.springer.com/10.1007/s10694-023-01363-1),
   [companion report](https://hazards.colorado.edu/quick-response-report/modeling-evacuation-behavior-in-the-2019-kincade-fire-sonoma-county-california)
-- **Hurricane evacuation (2024, *Int. J. Disaster Risk Science*).** Here the
+- **Sun, Huang & Zhao (2024, *Int. J. Disaster Risk Science*), hurricanes.** Here the
   counterpoint holds: an *enhanced*, interpretable logistic regression matches
   random forest while staying transparent.
   [Springer](https://link.springer.com/article/10.1007/s13753-024-00541-1)
@@ -398,9 +404,9 @@ abstracts and summaries only.
 
 ### 5b. Inside a simulation (the comparison this project makes)
 
-- **Departure-time models in traffic simulation (2024, *TRR*).** Swapping the
-  decision model changed simulated outcomes: the MNL gave wider departure-time
-  dispersion and worse congestion than the alternative choice model. The
+- **Departure-time models in traffic simulation (2024, *TRR*), hurricanes.** Swapping
+  the decision model changed simulated outcomes: the MNL gave wider departure-time
+  dispersion and worse congestion than cumulative prospect theory. The
   authors say it was not validated against real evacuations.
   [SAGE](https://journals.sagepub.com/doi/10.1177/03611981241245993)
 - **Hurricane Irma, Miami-Dade (TU Delft thesis).** A survey-fitted MNL drives
@@ -418,10 +424,12 @@ abstracts and summaries only.
 
 ### 5c. Large benchmarks from transport (ML vs discrete choice vs LLM)
 
-- **Hundreds of ML models against DCMs** (*Transportation Research Part B*,
-  2024).
-  - ML wins on prediction accuracy.
-  - The *dataset and context* matter more than the model family.
+- **Hundreds of ML models against DCMs** (Wang, Mo, Zheng, Hess & Zhao, 2024,
+  *Transportation Research Part B* 190).
+  - Ensembles and deep learning beat the discrete choice family on prediction.
+  - Dataset and context matter too: results improve with larger samples and fewer
+    alternatives. (An earlier version of this review said they matter *more* than the
+    model family; I could not confirm that.)
   - [ScienceDirect](https://www.sciencedirect.com/science/article/abs/pii/S0191261524001851),
     [preprint](https://eprints.whiterose.ac.uk/id/eprint/218212/1/manuscript_empirical_benchmark.pdf)
 - **Systematic review of 49 mode-choice studies** (2025).
@@ -429,22 +437,26 @@ abstracts and summaries only.
   - DCMs keep the advantage for interpretation and policy analysis.
   - [ScienceDirect](https://www.sciencedirect.com/science/article/pii/S2590123025041866)
 - **LLMs vs MNL for mode choice** (Nishida et al., 2025, *TRR*).
-  - GPT-4 matches or beats MNL on most datasets.
-  - It takes about 0.75 s per prediction, against microseconds for the MNL.
+  - The abstract says the language model handles more varied sets of alternatives than
+    the MNL.
+  - *Not confirmed:* that GPT-4 matches or beats MNL on most datasets, and about 0.75 s
+    per prediction.
   - [SAGE](https://journals.sagepub.com/doi/10.1177/03611981251352499)
   - Related: fine-tuned local LLMs for mode choice
     ([arXiv 2507.21432](https://arxiv.org/pdf/2507.21432)), and a 2026
-    comparison of typed or zero-shot LLM decision models against supervised
-    methods ([arXiv 2611.22926](https://arxiv.org/pdf/2611.22926)).
+    comparison of typed decision models with discrete choice, RL and chat-based LLMs.
+    On the Swissmetro data the typed models were faster and cheaper, but less accurate
+    than discrete choice and the best LLM
+    ([arXiv 2611.22926](https://arxiv.org/abs/2611.22926), *preprint*).
 
 ### 5d. Reviews of ML for agent specification
 
 - **Dehkordi, Lechner et al. (2023, *JASSS* 26(1):9).** A structured review of
   ML used to specify agent behaviour, with guidelines tied to modelling
   purpose. [JASSS](https://www.jasss.org/26/1/9.html)
-- **Bogner (arXiv 2003.11985).** A systematic review of ML in and for ABMs.
+- **Dahlke, Bogner et al. (2020, arXiv 2003.11985, *preprint*).** A systematic review of ML in and for ABMs.
   [arXiv](https://pdf.arxiv.org/pdf/2003.11985)
-- **Heppenstall et al. (2020, *Geographical Analysis*).** Agent behaviour rules
+- **Heppenstall et al. (2021, *Geographical Analysis* 53(1); online 2020).** Agent behaviour rules
   remain the main open challenge, and ML is one way forward.
   [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC7898830)
 - **Earlier land-use reviews.** Optimization, imitation, heuristics, classifier
@@ -454,7 +466,7 @@ abstracts and summaries only.
 ### Takeaways
 
 1. On survey data, ML usually beats logit on prediction, but by small margins.
-   A well-specified logit often closes the gap, and data or context dominate.
+   A well-specified logit often closes the gap, and data and context matter too.
    This is consistent with our M5 result: MNL and GBT both recover the truth's
    signs, and MNL does better on the stylized facts.
 2. Comparisons *inside a running ABM* are rare. The few that exist show that

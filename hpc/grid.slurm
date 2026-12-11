@@ -4,6 +4,7 @@
 #
 #   sbatch --array=0-63 hpc/grid.slurm                                   # main grid
 #   GRID=configs/grids/sensitivity.yaml sbatch --array=0-31 hpc/grid.slurm
+#   (the rerun: main2.yaml, sensitivity2.yaml and rl_seeds.yaml work the same way)
 #   GRID=configs/grids/llm.yaml VLLM_URL_FILE=logs/vllm_url.txt \
 #       sbatch --array=0-63%16 hpc/grid.slurm                            # needs vllm_server.slurm
 #
