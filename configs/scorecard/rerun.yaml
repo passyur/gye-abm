@@ -1,0 +1,79 @@
+# Did retraining work? The retrained RL policies against the ones they replace, on the survey
+# and on baseline outcomes. The policy axis is left out on purpose: policy effects are what
+# analysis/plan2.md tests.
+#   uv run python analysis/scorecard.py -c configs/scorecard/rerun.yaml --out runs/scorecard_rerun
+# SYNTHETIC GROUND TRUTH on the survey axis; RL is a normative benchmark.
+
+survey:
+  truth_seeds: [0]          # the population the human-like policies imitate
+  overrides: [truth.premium_question=true]
+
+world:
+  configs: [configs/experiments/rl_small.yaml]
+  years: 10
+  outcome_seeds: [101, 102, 103, 104, 105]
+
+normative_floor: random
+normative_ceiling: rl_policies
+
+backends:
+  random:
+    family: random
+    overrides: [backend.name=random]
+    budget: &no_policy {axes: [survey, outcomes]}
+  rules:
+    family: rules
+    overrides: [backend.name=rules]
+    budget: *no_policy
+  behavioral_mnl:
+    family: behavioral
+    overrides: [backend.name=behavioral, backend.behavioral.variant=mnl, backend.behavioral.model_dir=models/behavioral/premium_s0]
+    budget: *no_policy
+  rl_policies_s0:
+    family: rl_policies
+    overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_policies_s0]
+    budget: *no_policy
+  rl_human_premium_s0:
+    family: rl_human_premium
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_premium_k10000_s0]
+    budget: *no_policy
+  rl_small_s0:
+    family: rl_small
+    overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_small_s0]
+    budget: *no_policy
+  rl_human_s0:
+    family: rl_human
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k10000_s0]
+    budget: *no_policy
+  rl_policies_s1:
+    family: rl_policies
+    overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_policies_s1]
+    budget: *no_policy
+  rl_human_premium_s1:
+    family: rl_human_premium
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_premium_k10000_s1]
+    budget: *no_policy
+  rl_small_s1:
+    family: rl_small
+    overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_small_s1]
+    budget: *no_policy
+  rl_human_s1:
+    family: rl_human
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k10000_s1]
+    budget: *no_policy
+  rl_policies_s2:
+    family: rl_policies
+    overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_policies_s2]
+    budget: *no_policy
+  rl_human_premium_s2:
+    family: rl_human_premium
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_premium_k10000_s2]
+    budget: *no_policy
+  rl_small_s2:
+    family: rl_small
+    overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_small_s2]
+    budget: *no_policy
+  rl_human_s2:
+    family: rl_human
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_k10000_s2]
+    budget: *no_policy

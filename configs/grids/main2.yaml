@@ -1,0 +1,43 @@
+# RQ3 again, after closing the insurance gap: the main grid with a behavioral model whose
+# survey asks about premiums, retrained RL, new seeds and three times as many of them.
+# Hypotheses: analysis/plan2.md. First round: main.yaml and analysis/plan.md.
+#   uv run gye-grid configs/grids/main2.yaml          # ~2 h on a 14-core laptop
+name: main2
+plan: analysis/plan2.md
+configs: [configs/experiments/rl_small.yaml]
+overrides: [output.decision_log=none, output.agent_snapshots=false]
+policies:
+  - baseline
+  - subsidy
+  - subsidy_landlords
+  - code
+  - insurance_discount
+  - early_warning
+  - tourist_alerts
+  - landlord_requirement
+templates: [valley_town, resort_corridor, park_edge_campground]
+weather: [normal, dry, extreme]
+seeds: {start: 4001, n: 120}
+backends:
+  rules: {overrides: [backend.name=rules]}
+  behavioral_mnl:
+    overrides:
+      - backend.name=behavioral
+      - backend.behavioral.variant=mnl
+      - backend.behavioral.model_dir=models/behavioral/premium_s0
+  behavioral_gbt:
+    overrides:
+      - backend.name=behavioral
+      - backend.behavioral.variant=gbt
+      - backend.behavioral.model_dir=models/behavioral/premium_s0
+  rl_human:
+    overrides: [backend.name=rl_human, backend.rl_human.model_dir=models/rl/rl_human_premium_k10000_s0]
+    valid_templates: [valley_town]
+    valid_weather: [dry]
+  rl:
+    overrides: [backend.name=rl, backend.rl.model_dir=models/rl/rl_policies_s0]
+    valid_templates: [valley_town]
+    valid_weather: [dry]
+    note: normative benchmark; trained on all eight policies
+  random: {overrides: [backend.name=random]}
+tables: [outcomes]

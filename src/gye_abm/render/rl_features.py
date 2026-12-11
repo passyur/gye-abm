@@ -9,8 +9,15 @@ normalizer to save.
 Perception is the same as the LLM prompt's: the distance to the fire is only
 known while smoke is visible, otherwise the feature reads "far" (1.0).
 
+Policy inputs (``pol_*``) are shown only where the policy can change that agent's
+own costs or options (:func:`visible_policies`): a tourist never sees a building
+code, and nobody sees a subsidy or a premium in the middle of a fire. Version 1 showed every
+policy to everyone, and two of three human-like policies learned to evacuate
+tourists later when a code was in force.
+
 Any change here is a change to the experiment: bump :data:`RL_RENDERER_VERSION`.
-Trained policies record the fingerprint and refuse to load under another one.
+Trained policies record the version and fingerprint and are always fed the
+encoding they were trained on, so version 1 policies still run as they did.
 """
 
 from __future__ import annotations
@@ -22,7 +29,9 @@ import numpy as np
 from gye_abm.agents.actions import Action, ActionMask, DecisionKind, WarningLevel
 from gye_abm.agents.observation import Observation
 
-RL_RENDERER_VERSION = "rl-features-v1"
+RL_RENDERER_V1 = "rl-features-v1"  # every policy input visible to every agent
+RL_RENDERER_VERSION = "rl-features-v2"  # same layout; policy inputs gated
+RL_RENDERER_VERSIONS = (RL_RENDERER_V1, RL_RENDERER_VERSION)
 
 ACTIONS: tuple[Action, ...] = tuple(Action)
 ACTION_INDEX = {a: i for i, a in enumerate(ACTIONS)}
@@ -34,6 +43,13 @@ TYPES = ("homeowner", "renter", "second_home", "tourist")
 WEATHERS = ("normal", "dry", "extreme")
 PRICED = (Action.DS_BASIC, Action.DS_FULL, Action.HARDEN, Action.GO_BAG)
 DIST_SCALE_CELLS = 30.0
+POLICY_FEATURES = (
+    "pol_subsidy",
+    "pol_insurance_discount",
+    "pol_code_p",
+    "pol_landlord_req",
+    "pol_tourist_alerts",
+)
 
 RL_FEATURES: tuple[str, ...] = (
     *(f"kind_{k}" for k in KINDS),
@@ -67,11 +83,7 @@ RL_FEATURES: tuple[str, ...] = (
     "mem_caught",
     "mem_lost_home",
     "years_since_fire",
-    "pol_subsidy",
-    "pol_insurance_discount",
-    "pol_code_p",
-    "pol_landlord_req",
-    "pol_tourist_alerts",
+    *POLICY_FEATURES,
     *(f"weather_{w}" for w in WEATHERS),
     "event_hours",
     "warn_ready",
@@ -86,8 +98,8 @@ RL_FEATURES: tuple[str, ...] = (
 N_FEATURES = len(RL_FEATURES)
 
 
-def rl_fingerprint() -> str:
-    text = "|".join([RL_RENDERER_VERSION, *RL_FEATURES, "#", *ACTIONS])
+def rl_fingerprint(version: str = RL_RENDERER_VERSION) -> str:
+    text = "|".join([version, *RL_FEATURES, "#", *ACTIONS])
     return hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
@@ -95,13 +107,50 @@ def _clip(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
     return float(min(max(x, lo), hi))
 
 
-def rl_obs(o: Observation) -> np.ndarray:
+def visible_policies(agent_type: str, kind: DecisionKind) -> frozenset[str]:
+    """Policy inputs that can change this agent's own costs or options at this decision.
+
+    During a fire no mitigation or insurance policy does: what they changed (defensible
+    space, insurance) is already in the agent's own state. Renters don't see the code,
+    which skips rentals by default (``policy.code.applies_to_rentals``).
+    """
+    if agent_type == "tourist":
+        return frozenset({"pol_tourist_alerts"})
+    if kind is DecisionKind.EVENT:
+        return frozenset()
+    if agent_type == "renter":
+        return frozenset({"pol_landlord_req"})
+    return frozenset({"pol_subsidy", "pol_insurance_discount", "pol_code_p"})
+
+
+def _policy_inputs(o: Observation, version: str) -> list[float]:
+    pol = o.policy
+    if pol is None:
+        return [0.0] * len(POLICY_FEATURES)
+    raw = {
+        "pol_subsidy": pol.subsidy_share * pol.subsidy_eligible,
+        "pol_insurance_discount": pol.insurance_discount,
+        "pol_code_p": pol.code_enforcement_p,
+        "pol_landlord_req": pol.landlord_requirement_share,
+        "pol_tourist_alerts": float(pol.tourist_alerts),
+    }
+    if version != RL_RENDERER_V1:
+        seen = visible_policies(o.profile.agent_type, o.kind)
+        raw = {k: v if k in seen else 0.0 for k, v in raw.items()}
+    return [raw[k] for k in POLICY_FEATURES]
+
+
+def rl_obs(o: Observation, version: str = RL_RENDERER_VERSION) -> np.ndarray:
+    if version not in RL_RENDERER_VERSIONS:
+        raise ValueError(f"unknown RL renderer {version!r}; known: {RL_RENDERER_VERSIONS}")
     p = o.profile
     income = max(o.income, 1.0)
     mem = o.memory
     count = {k: sum(1 for m in mem if m.kind == k) for k in ("fire_nearby", "warned", "evacuated")}
     fires = [m.year for m in mem if m.kind == "fire_nearby"]
-    pol = o.policy
+    premium, saving = o.premium, o.premium - o.premium_if_mitigated
+    if version != RL_RENDERER_V1 and o.kind is DecisionKind.EVENT:
+        premium = saving = 0.0  # a discount moves both, and neither matters in a fire
     d = o.dist_to_fire
     fire_dist = _clip(d / DIST_SCALE_CELLS) if (o.smoke_visible and d is not None) else 1.0
     hours = (o.tick or 0) * o.tick_minutes / 60.0
@@ -129,19 +178,15 @@ def rl_obs(o: Observation) -> np.ndarray:
         float(o.defending),
         float(o.lost_home_this_year),
         *(_clip(o.prices.get(str(a), 0.0) / income, 0.0, 2.0) for a in PRICED),
-        _clip(10.0 * o.premium / income, 0.0, 3.0),
-        _clip(10.0 * (o.premium - o.premium_if_mitigated) / income, -1.0, 1.0),
+        _clip(10.0 * premium / income, 0.0, 3.0),
+        _clip(10.0 * saving / income, -1.0, 1.0),
         _clip(count["fire_nearby"] / 3.0, 0.0, 2.0),
         _clip(count["warned"] / 3.0, 0.0, 2.0),
         _clip(count["evacuated"] / 3.0, 0.0, 2.0),
         float(any(m.kind == "caught" for m in mem)),
         float(any(m.kind == "lost_home" for m in mem)),
         _clip((o.year - max(fires)) / 10.0) if fires else 1.0,
-        (pol.subsidy_share * pol.subsidy_eligible) if pol else 0.0,
-        pol.insurance_discount if pol else 0.0,
-        pol.code_enforcement_p if pol else 0.0,
-        pol.landlord_requirement_share if pol else 0.0,
-        float(pol.tourist_alerts) if pol else 0.0,
+        *_policy_inputs(o, version),
         *(float(o.weather == w) for w in WEATHERS),
         _clip(hours / 6.0, 0.0, 2.0),
         float(o.warning >= WarningLevel.READY),

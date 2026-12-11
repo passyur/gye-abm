@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun clean
 
 install:
 	uv sync
@@ -101,6 +101,19 @@ pilot:
 # M8 acceptance: rebuild every figure and table from raw run outputs.
 figures:
 	uv run python analysis/make_figures.py
+
+# RQ3 again after the insurance gap was closed (analysis/plan2.md): new seeds, a behavioral
+# model fitted with the premium question, RL retrained on it.
+train-rerun: fit-premium
+	for s in 0 1 2; do for c in ppo_human_premium ppo_policies; do \
+		uv run python train/train_rl.py -c configs/train/$$c.yaml --train-seed $$s || exit 1; \
+	done; done
+
+experiments-rerun:
+	for g in rl_seeds main2 sensitivity2; do uv run gye-grid configs/grids/$$g.yaml || exit 1; done
+
+figures-rerun:
+	uv run python analysis/make_figures.py --rerun
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache

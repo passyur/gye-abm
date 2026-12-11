@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import warnings
 from collections import Counter
@@ -16,14 +17,17 @@ from gye_abm.agents.actions import ActionMask, DecisionKind
 from gye_abm.agents.observation import Observation
 from gye_abm.backends import RLBackend, RuleBackend
 from gye_abm.backends.base import BaseBackend, Decision, RngArg
-from gye_abm.config import Config, load_config
+from gye_abm.config import Config, PolicyConfig, load_config
 from gye_abm.model import GYEModel
+from gye_abm.policy.levers import policy_context
 from gye_abm.render.rl_features import (
     ACTIONS,
     IDLE_ACTION,
     N_ACTIONS,
     N_FEATURES,
     RL_FEATURES,
+    RL_RENDERER_V1,
+    RL_RENDERER_VERSION,
     mask_vector,
     rl_fingerprint,
     rl_obs,
@@ -148,9 +152,65 @@ def test_rl_features_cover_every_kind_and_stay_in_range() -> None:
     assert all(x[j] == 1.0 for o, x in ev if not o.smoke_visible)
 
 
-def test_rl_fingerprint_is_stable() -> None:
-    assert rl_fingerprint() == rl_fingerprint()
-    assert len(rl_fingerprint()) == 12
+def test_rl_fingerprints_are_pinned() -> None:
+    # version 1 is what the M7 and M8 policies on disk were trained with
+    assert rl_fingerprint(RL_RENDERER_V1) == "0278fccb4aed"
+    assert rl_fingerprint() == "5b2d88cdd6d6"
+
+
+def test_a_policy_reaches_only_the_agents_it_can_affect() -> None:
+    """Swap the policy in force under the same observation: the encoding may change only
+    where that policy can change the agent's own costs or options."""
+    cfg = _cfg()
+    rec = _Recorder(cfg)
+    GYEModel(cfg, backend=rec).run()
+    seen = [o for o, _ in rec.seen]
+    code = {"code": {"required_ds": "basic", "enforcement_p": 0.3}}
+    levers: dict[str, tuple[dict[str, Any], set[str]]] = {
+        "code": (code, {"homeowner", "second_home"}),
+        "subsidy": ({"subsidy": {"share": 0.5}}, {"homeowner", "second_home"}),
+        "discount": ({"insurance": {"discount": 0.3}}, {"homeowner", "second_home"}),
+        "landlord": ({"landlord": {"share_covered": 0.5}}, {"renter"}),
+        "alerts": ({"tourist_alerts": {"tourist_reach": 0.9}}, {"tourist"}),
+    }
+    for name, (lever, affected) in levers.items():
+        pol = PolicyConfig.model_validate(lever)
+        reached = set()
+        for o in seen:
+            p = o.profile
+            ctx = policy_context(pol, p.agent_type, p.income_band)
+            kw: dict[str, Any] = {"policy": ctx}
+            if name == "discount" and p.agent_type in affected:
+                kw["premium"] = 0.7 * o.premium  # what an owner's premium would fall to
+            other = dataclasses.replace(o, **kw)
+            if not np.array_equal(rl_obs(o), rl_obs(other)):
+                reached.add((p.agent_type, o.kind is DecisionKind.EVENT))
+        # tourists only ever decide during a fire; for everyone else a fire hides them all
+        assert reached == {(t, t == "tourist") for t in affected}, name
+
+
+def test_version_1_policies_still_see_what_they_were_trained_on(tmp_path: Path) -> None:
+    v1 = {
+        "renderer_version": RL_RENDERER_V1,
+        "renderer_fingerprint": rl_fingerprint(RL_RENDERER_V1),
+    }
+    pols = PolicySet.init(HIDDEN, seed=0)
+    pols.save(tmp_path / "old", extra=v1)
+    pols.save(tmp_path / "new")
+    old, new = (RLBackend.from_dir(tmp_path / n) for n in ("old", "new"))
+    assert (old.renderer_version, new.renderer_version) == (RL_RENDERER_V1, RL_RENDERER_VERSION)
+    cfg = _cfg("policy.code.required_ds=basic", "policy.code.enforcement_p=0.3")
+    rec = _Recorder(cfg)
+    GYEModel(cfg, backend=rec).run()
+    tourists = [(o, m) for o, m in rec.seen if o.profile.agent_type == "tourist"][:50]
+    obs, masks = [list(x) for x in zip(*tourists, strict=True)]
+    bare = [dataclasses.replace(o, policy=None) for o in obs]
+
+    def probs(b: RLBackend, o: list[Observation]) -> list[Any]:
+        return [d.probs for d in b.decide_batch(o, masks, np.random.default_rng(0))]
+
+    assert probs(old, obs) != probs(old, bare)
+    assert probs(new, obs) == probs(new, bare)
 
 
 # ------------------------------------------------------------------------ env

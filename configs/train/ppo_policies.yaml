@@ -1,0 +1,38 @@
+# Plain RL, second round: the same settings as ppo_small.yaml, but it meets every policy
+# in training (ppo_small.yaml never saw one) and RL inputs are rl-features-v2.
+# A normative benchmark: optimal under the reward, not a model of behavior.
+#   uv run python train/train_rl.py -c configs/train/ppo_policies.yaml --train-seed 0
+name: rl_policies
+env_configs: [configs/experiments/rl_small.yaml]
+# Cycled over episodes, so the agent meets each policy it will be tested on.
+policy_configs:
+  - configs/policies/baseline.yaml
+  - configs/policies/subsidy.yaml
+  - configs/policies/subsidy_landlords.yaml
+  - configs/policies/code.yaml
+  - configs/policies/insurance_discount.yaml
+  - configs/policies/landlord_requirement.yaml
+  - configs/policies/early_warning.yaml
+  - configs/policies/tourist_alerts.yaml
+train_years: 5
+iterations: 300
+episodes_per_iter: 16
+workers: 8
+hidden: [64, 64]
+lr: 0.001
+clip: 0.2
+epochs: 4
+minibatch: 4096
+ent_coef: 0.01
+vf_coef: 0.5
+max_grad_norm: 0.5
+target_kl: 0.03
+gamma_year: 0.97
+gae_lambda: 0.95
+reward_scale: 100000.0
+world_seed_base: 1000000
+checkpoint_every: 50
+# evaluation (analysis/rl_eval.py): seeds never used in training
+eval_seeds: [101, 102, 103, 104, 105]
+eval_years: 10
+train_seeds: [0, 1, 2]

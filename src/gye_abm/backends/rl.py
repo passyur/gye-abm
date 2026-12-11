@@ -22,7 +22,13 @@ from gye_abm.agents.observation import Observation
 from gye_abm.backends.anchor import HumanAnchor
 from gye_abm.backends.base import BaseBackend, Decision, RngArg
 from gye_abm.config import Config, RLHumanConfig
-from gye_abm.render.rl_features import ACTIONS, N_ACTIONS, mask_vector, rl_obs
+from gye_abm.render.rl_features import (
+    ACTIONS,
+    N_ACTIONS,
+    RL_RENDERER_VERSION,
+    mask_vector,
+    rl_obs,
+)
 from gye_abm.rl.policy import FRAMING, HUMAN_FRAMING, PolicySet
 
 
@@ -35,6 +41,8 @@ class RLBackend(BaseBackend):
         self.policies = policies
         self.deterministic = deterministic
         self.model_dir = model_dir
+        # a policy always sees the encoding it was trained on
+        self.renderer_version = policies.meta.get("renderer_version", RL_RENDERER_VERSION)
         self.name = "rl_greedy" if deterministic else "rl"
 
     @classmethod
@@ -68,7 +76,7 @@ class RLBackend(BaseBackend):
         rngs = [rng] * n if isinstance(rng, np.random.Generator) else list(rng)
         if len(rngs) != n:
             raise ValueError("need one generator per observation")
-        X = np.stack([rl_obs(o) for o in obs])
+        X = np.stack([rl_obs(o, self.renderer_version) for o in obs])
         M = np.stack([mask_vector(m) for m in masks])
         G = np.stack([g.gumbel(size=N_ACTIONS) for g in rngs])  # fixed draws per decision
         B = self._prior(obs, masks)

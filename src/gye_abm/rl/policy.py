@@ -28,6 +28,7 @@ from gye_abm.render.rl_features import (
     N_ACTIONS,
     N_FEATURES,
     RL_RENDERER_VERSION,
+    RL_RENDERER_VERSIONS,
     rl_fingerprint,
 )
 
@@ -197,7 +198,8 @@ class PolicySet:
                 "(train/train_rl.py) or set backend.rl.model_dir"
             )
         manifest = json.loads((d / "manifest.json").read_text())
-        if manifest["renderer_fingerprint"] != rl_fingerprint():
+        known = {v: rl_fingerprint(v) for v in RL_RENDERER_VERSIONS}
+        if known.get(manifest["renderer_version"]) != manifest["renderer_fingerprint"]:
             raise ValueError(
                 f"policy at {d} was trained with RL features "
                 f"{manifest['renderer_version']} ({manifest['renderer_fingerprint']}); "

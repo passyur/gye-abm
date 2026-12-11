@@ -6,12 +6,15 @@
 #
 #     uv run python analysis/rq3_policy.py
 #
-# Reads `runs/grids/main` and `runs/grids/sensitivity`.
+# Reads `runs/grids/main` and `runs/grids/sensitivity`. The rerun after the insurance gap was
+# closed (`analysis/plan2.md`; grids `main2`, `sensitivity2`, `rl_seeds`) uses the same code:
+# `make figures-rerun`.
 
 # %%
 from __future__ import annotations
 
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -57,6 +60,28 @@ UNMODELLED = "insurance_discount"  # no premium question in the synthetic survey
 COMPONENTS = ["structure", "harm", "mitigation", "evacuation", "move"]
 
 
+@dataclass(frozen=True)
+class Round:
+    """What differs between the first run of this analysis (M8) and the rerun."""
+
+    effects_note: str
+    pairs_note: str
+    sensitivity_seeds: int
+
+
+M8 = Round(
+    effects_note="Plain RL never trained with a policy.",
+    pairs_note="\nAll three reversals involve the insurance discount, which the "
+    "behavioral model cannot respond to: its survey never asks about premiums.",
+    sensitivity_seeds=8,
+)
+RERUN = Round(
+    effects_note="Both RL backends trained in one of the nine.",
+    pairs_note="",
+    sensitivity_seeds=16,
+)
+
+
 def load(src: Path) -> pl.DataFrame:
     df = pl.read_parquet(src / "outcomes.parquet")
     # a cost, like the others: lower is better
@@ -66,7 +91,7 @@ def load(src: Path) -> pl.DataFrame:
 
 
 # %% Effects and ranks
-def fig_effects(t: pl.DataFrame, path: Path) -> None:
+def fig_effects(t: pl.DataFrame, path: Path, rnd: Round = M8) -> None:
     d = t.filter(pl.col("metric") == PRIMARY)
     order = (
         d.filter(pl.col("backend").is_in(list(PAIR)))
@@ -98,7 +123,7 @@ def fig_effects(t: pl.DataFrame, path: Path) -> None:
         "What each policy does, by who drives the agents",
         "Left of zero is better. Blue: the 95% interval excludes zero; gray: it does not. Mean of "
         "nine worlds, equal weight.\nAlert and warning programs are free here (their cost is still "
-        "a placeholder of $0). Plain RL never trained with a policy.",
+        f"a placeholder of $0). {rnd.effects_note}",
     )
 
 
@@ -147,7 +172,7 @@ def fig_ranks(t: pl.DataFrame, taus: pl.DataFrame, path: Path) -> None:
 
 
 # %% Reversals in the confirmatory pair
-def fig_reversals(rev: pl.DataFrame, path: Path) -> None:
+def fig_reversals(rev: pl.DataFrame, path: Path, rnd: Round = M8) -> None:
     d = rev.filter(
         (pl.col("metric") == PRIMARY) & (pl.col("a") == PAIR[0]) & (pl.col("b") == PAIR[1])
     )
@@ -180,8 +205,7 @@ def fig_reversals(rev: pl.DataFrame, path: Path) -> None:
         path,
         "Which policy wins, pair by pair",
         "Left of zero: the first policy is better. Reversed or same order only when both 95% "
-        "intervals exclude zero.\nAll three reversals involve the insurance discount, which the "
-        "behavioral model cannot respond to: its survey never asks about premiums.",
+        "intervals exclude zero." + rnd.pairs_note,
         head=0.55,
     )
 
@@ -228,7 +252,7 @@ PARAMS = {
 }
 
 
-def fig_sensitivity(t: pl.DataFrame, drivers: pl.DataFrame, path: Path) -> None:
+def fig_sensitivity(t: pl.DataFrame, drivers: pl.DataFrame, path: Path, rnd: Round = M8) -> None:
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.4, 3.3), width_ratios=[1.15, 1])
     s = t.sort("tau")
     x = np.arange(s.height)
@@ -253,8 +277,9 @@ def fig_sensitivity(t: pl.DataFrame, drivers: pl.DataFrame, path: Path) -> None:
         fig,
         path,
         "Does the answer survive other placeholder values?",
-        "Three dry worlds, 8 seeds per setting; the behavioral model is refitted each time. Left: "
-        "95% intervals over seeds.\nRight: blue = p < 0.05, before allowing for testing seven.",
+        f"Three dry worlds, {rnd.sensitivity_seeds} seeds per setting; the behavioral model is "
+        "refitted each time. Left: 95% intervals over seeds.\nRight: blue = p < 0.05, before "
+        "allowing for testing seven.",
     )
 
 
@@ -291,6 +316,70 @@ def without_discount(df: pl.DataFrame, sens: pl.DataFrame) -> pl.DataFrame:
             }
         )
     return pl.DataFrame(rows)
+
+
+# %% Rerun only (plan2.md): did the two problems found in M8 go away?
+TOURIST_DELAY = "evac_delay_min_tourist"
+SAME_DELAY_MIN = 0.1  # plan2.md: a change inside this counts as none
+M8_REVERSALS = ("subsidy_landlords", "code", "landlord_requirement")  # each vs the discount
+
+
+def rerun_checks(c: EffectCube, boot: np.ndarray, rl_seeds: pl.DataFrame) -> pl.DataFrame:
+    """H4 and H5 of plan2.md, with the plan's own decision rules."""
+    r = reversals(c, boot).filter((pl.col("a") == PAIR[0]) & (pl.col("b") == PAIR[1]))
+    rows = []
+    for p in M8_REVERSALS:
+        x = r.filter(
+            pl.col("policy_1").is_in([p, UNMODELLED]) & pl.col("policy_2").is_in([p, UNMODELLED])
+        ).row(0, named=True)
+        flip = 1.0 if x["policy_1"] == UNMODELLED else -1.0
+        for k, b in zip(("a", "b"), PAIR, strict=True):
+            lo, hi = sorted((flip * x[f"{k}_lo"], flip * x[f"{k}_hi"]))
+            rows.append(
+                {
+                    "hypothesis": "H4 the M8 reversals came from the survey gap",
+                    "quantity": f"discount minus {p}, {b}, points",
+                    "value": flip * x[f"diff_{k}"],
+                    "ci_lo": lo,
+                    "ci_hi": hi,
+                    "status": x["status"],
+                }
+            )
+    h4 = all(x["status"] != "confirmed" for x in rows)
+    rows = [{**x, "supported": h4} for x in rows]
+
+    humans = [b for b in rl_seeds["backend"].unique(maintain_order=True) if "human" in b]
+    on = ["backend", "seed"]
+    keep = [*on, TOURIST_DELAY, "persons_harmed", PRIMARY]
+    base = rl_seeds.filter(pl.col("policy") == "baseline").select(keep)
+    code = rl_seeds.filter(pl.col("policy") == "code").select(keep)
+    d = code.join(base, on=on, suffix="_base", validate="1:1")
+    checks = []
+    for metric, label in (
+        (TOURIST_DELAY, "tourists' evacuation delay, minutes"),
+        ("persons_harmed", "people harmed per run"),
+        (PRIMARY, "social cost, $ per household-year"),
+    ):
+        for k in humans:
+            x = d.filter(pl.col("backend") == k).sort("seed")
+            m = (x[metric] - x[f"{metric}_base"]).drop_nulls().to_numpy()
+            g = np.random.default_rng(0)
+            lo, hi = ci(m[g.integers(0, len(m), (2000, len(m)))].mean(axis=1))
+            ok = lo > -SAME_DELAY_MIN and hi < SAME_DELAY_MIN
+            checks.append(
+                {
+                    "hypothesis": "H5 a code does not reach tourists under human-like RL",
+                    "quantity": f"change in {label}, {k}",
+                    "value": float(m.mean()),
+                    "ci_lo": lo,
+                    "ci_hi": hi,
+                    "status": ("within" if ok else "NOT within") + f" {SAME_DELAY_MIN} min"
+                    if metric == TOURIST_DELAY
+                    else "reported only",
+                }
+            )
+    h5 = all(not x["status"].startswith("NOT") for x in checks)
+    return pl.DataFrame(rows + [{**x, "supported": h5} for x in checks])
 
 
 # %% The plan's hypotheses, and wrong-direction flags
@@ -442,7 +531,10 @@ def main(
     src: Path = Path("runs/grids/main"),
     sens: Path = Path("runs/grids/sensitivity"),
     out: Path = Path("analysis/figures/m8"),
+    rl_seeds: Path | None = None,
 ) -> None:
+    """``rl_seeds`` (a grid directory) marks the rerun; without it this is M8."""
+    rnd = M8 if rl_seeds is None else RERUN
     setup()
     out.mkdir(parents=True, exist_ok=True)
     df = load(src)
@@ -459,6 +551,11 @@ def main(
         revs.append(reversals(c, boot))
         if metric == PRIMARY:
             hypotheses(c, boot, taus[-1]).write_csv(out / "rq3_hypotheses.csv")
+            if rl_seeds is not None:
+                d = load(rl_seeds)
+                rerun_checks(c, boot, d).write_csv(out / "rq3_rerun_checks.csv")
+                s6 = cube(d)
+                effect_table(s6, s6.boot()).write_csv(out / "rq3_rl_seeds.csv")
     t, k, r = pl.concat(effects), pl.concat(taus), pl.concat(revs)
     t.write_csv(out / "rq3_effects.csv")
     k.write_csv(out / "rq3_tau.csv")
@@ -466,15 +563,16 @@ def main(
     directions(df).write_csv(out / "rq3_directions.csv")
     by_world(cube(df, backends=ORDER)).write_csv(out / "rq3_by_world.csv")
     components(df).write_csv(out / "rq3_components.csv")
-    without_discount(df, load(sens)).write_csv(out / "rq3_without_discount.csv")
-    fig_effects(t, out / "rq3_effects.png")
+    if rl_seeds is None:
+        without_discount(df, load(sens)).write_csv(out / "rq3_without_discount.csv")
+    fig_effects(t, out / "rq3_effects.png", rnd)
     fig_ranks(t, k, out / "rq3_ranks.png")
-    fig_reversals(r, out / "rq3_pairs.png")
+    fig_reversals(r, out / "rq3_pairs.png", rnd)
 
     s, drivers = sensitivity(sens)
     s.write_csv(out / "rq3_sensitivity.csv")
     drivers.write_csv(out / "rq3_sensitivity_drivers.csv")
-    fig_sensitivity(s, drivers, out / "rq3_sensitivity.png")
+    fig_sensitivity(s, drivers, out / "rq3_sensitivity.png", rnd)
 
 
 if __name__ == "__main__":

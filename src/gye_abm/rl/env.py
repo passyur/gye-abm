@@ -14,7 +14,7 @@ PettingZoo semantics used here:
 * **Who decides**: ``infos[agent]["deciding"]`` is True for the agents in the
   current batch. All others have only the no-op (``Action.NONE``) in their mask,
   and whatever they send is ignored.
-* **Observations** are dicts: ``observation`` (the ``rl-features-v1`` vector)
+* **Observations** are dicts: ``observation`` (the current RL feature vector)
   and ``action_mask`` (int8 over every ``Action``).
 * **Rewards** at a step are what the model's :class:`RewardLedger` charged each
   agent since the previous step, so an agent's reward for a decision arrives

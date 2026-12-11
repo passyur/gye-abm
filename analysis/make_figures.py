@@ -1,6 +1,7 @@
 """Rebuild every analysis figure and table from raw run outputs, with one command.
 
-    make figures          # = uv run python analysis/make_figures.py
+    make figures          # = uv run python analysis/make_figures.py            (M8)
+    make figures-rerun    # = uv run python analysis/make_figures.py --rerun    (plan2.md)
 
 Nothing is simulated here. The raw outputs are the per-cell files under ``runs/grids/*/cells``
 and ``runs/scorecard/cells``, and the probe answers in ``runs/quality``; ``make experiments``
@@ -22,15 +23,50 @@ from pathlib import Path
 from gye_abm.grid import collect, load_grid
 
 GRIDS = ("main", "quality", "sensitivity")
+RERUN_GRIDS = ("main2", "sensitivity2", "rl_seeds")  # RQ3 only, analysis/plan2.md
+
+
+def rerun(runs: Path, out: Path) -> None:
+    """RQ3 again after the insurance gap was closed."""
+    grids = runs / "grids"
+    missing = [g for g in RERUN_GRIDS if not (grids / g / "cells").exists()]
+    if missing:
+        raise SystemExit(f"missing grids: {', '.join(missing)}. Run `make experiments-rerun`.")
+    for g in RERUN_GRIDS:
+        collect(load_grid(f"configs/grids/{g}.yaml"), grids.resolve())
+
+    from analysis import rq3_policy
+
+    clear(out)
+    rq3_policy.main(grids / "main2", grids / "sensitivity2", out, rl_seeds=grids / "rl_seeds")
+    checksums(out)
+
+
+def clear(out: Path) -> None:
+    for p in [*out.glob("*.png"), *out.glob("*.csv")]:
+        p.unlink()
+
+
+def checksums(out: Path) -> None:
+    sums = {
+        p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted([*out.glob("*.png"), *out.glob("*.csv")])
+    }
+    (out / "checksums.json").write_text(json.dumps(sums, indent=2) + "\n")
+    logging.getLogger("figures").info("%d files in %s", len(sums), out)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--runs", type=Path, default=Path("runs"))
-    ap.add_argument("--out", type=Path, default=Path("analysis/figures/m8"))
+    ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--rerun", action="store_true", help="RQ3 rerun (plan2.md) instead of M8")
     args = ap.parse_args()
+    args.out = args.out or Path("analysis/figures") / ("rerun" if args.rerun else "m8")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    log = logging.getLogger("figures")
+    if args.rerun:
+        rerun(args.runs, args.out)
+        return
 
     need = [args.runs / "grids" / g / "cells" for g in GRIDS]
     need += [
@@ -52,19 +88,11 @@ def main() -> None:
 
     from analysis import rq1_realism, rq2_quality, rq3_policy
 
-    if args.out.exists():
-        for p in [*args.out.glob("*.png"), *args.out.glob("*.csv")]:
-            p.unlink()
+    clear(args.out)
     rq1_realism.main(args.runs / "scorecard", args.out)
     rq2_quality.main(args.runs / "grids" / "quality", args.runs / "quality", args.out)
     rq3_policy.main(args.runs / "grids" / "main", args.runs / "grids" / "sensitivity", args.out)
-
-    sums = {
-        p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in sorted([*args.out.glob("*.png"), *args.out.glob("*.csv")])
-    }
-    (args.out / "checksums.json").write_text(json.dumps(sums, indent=2) + "\n")
-    log.info("%d files in %s", len(sums), args.out)
+    checksums(args.out)
 
 
 if __name__ == "__main__":

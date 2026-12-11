@@ -50,7 +50,16 @@ def _grid(**extra: object) -> GridConfig:
 
 @pytest.mark.parametrize(
     ("name", "n"),
-    [("pilot", 4320), ("main", 17280), ("quality", 1080), ("sensitivity", 12288), ("llm", 320)],
+    [
+        ("pilot", 4320),
+        ("main", 17280),
+        ("quality", 1080),
+        ("sensitivity", 12288),
+        ("llm", 320),
+        ("main2", 51840),
+        ("sensitivity2", 24576),
+        ("rl_seeds", 5760),
+    ],
 )
 def test_committed_grids_load_and_have_the_planned_size(name: str, n: int) -> None:
     g = load_grid(GRIDS / f"{name}.yaml")
@@ -69,6 +78,28 @@ def test_grids_do_not_reuse_pilot_seeds() -> None:
     for g in ("main", "quality", "sensitivity"):
         assert not seeds("pilot") & seeds(g)
         assert load_grid(GRIDS / f"{g}.yaml").plan == "analysis/plan.md"
+
+
+def test_the_rerun_uses_new_seeds_settings_and_the_premium_survey() -> None:
+    """analysis/plan2.md: nothing from the first round is reused."""
+
+    def seeds(name: str) -> set[int]:
+        s = load_grid(GRIDS / f"{name}.yaml").seeds
+        return set(range(s.start, s.start + s.n))
+
+    first = set().union(*(seeds(g) for g in ("pilot", "main", "quality", "sensitivity")))
+    rerun = [seeds(g) for g in ("main2", "sensitivity2", "rl_seeds")]
+    assert not first & set().union(*rerun)
+    assert sum(map(len, rerun)) == len(set().union(*rerun))
+    for g in ("main2", "sensitivity2", "rl_seeds"):
+        assert load_grid(GRIDS / f"{g}.yaml").plan == "analysis/plan2.md"
+    old, new = (load_grid(GRIDS / f"{g}.yaml") for g in ("sensitivity", "sensitivity2"))
+    assert old.lhs is not None and new.lhs is not None and old.lhs.seed != new.lhs.seed
+    assert "truth.premium_question=true" in new.overrides
+    main = load_grid(GRIDS / "main2.yaml")
+    for b in ("behavioral_mnl", "behavioral_gbt"):
+        o = main.backends[b].overrides
+        assert "backend.behavioral.model_dir=models/behavioral/premium_s0" in o
 
 
 def test_cells_are_unique_and_flag_out_of_domain(tmp_path: Path) -> None:

@@ -1,0 +1,42 @@
+# Human-regularised RL, second round: the same settings as ppo_human.yaml at its
+# default penalty, but the behavioral model it stays close to was fitted to a survey
+# that asks about premiums (`make fit-premium`), and RL inputs are rl-features-v2
+# (an agent sees a policy only where it can change that agent's costs or options).
+#   uv run python train/train_rl.py -c configs/train/ppo_human_premium.yaml --train-seed 0
+name: rl_human_premium_k10000
+env_configs: [configs/experiments/rl_small.yaml]
+# Cycled over episodes, so the agent meets each policy it will be tested on.
+policy_configs:
+  - configs/policies/baseline.yaml
+  - configs/policies/subsidy.yaml
+  - configs/policies/subsidy_landlords.yaml
+  - configs/policies/code.yaml
+  - configs/policies/insurance_discount.yaml
+  - configs/policies/landlord_requirement.yaml
+  - configs/policies/early_warning.yaml
+  - configs/policies/tourist_alerts.yaml
+human:
+  anchor_dir: models/behavioral/premium_s0   # SYNTHETIC ground truth, seed 0
+  variant: mnl
+  kl_dollars: 10000      # [PLACEHOLDER] $ per nat, per decision
+  lapse: 0.001           # [PLACEHOLDER]
+train_years: 5
+iterations: 300
+episodes_per_iter: 16
+workers: 8
+hidden: [64, 64]
+lr: 0.001
+clip: 0.2
+epochs: 4
+minibatch: 4096
+vf_coef: 0.5
+max_grad_norm: 0.5
+target_kl: 0.03
+gamma_year: 0.97
+gae_lambda: 0.95
+reward_scale: 100000.0
+world_seed_base: 1000000
+checkpoint_every: 50
+eval_seeds: [101, 102, 103, 104, 105]
+eval_years: 10
+train_seeds: [0, 1, 2]
