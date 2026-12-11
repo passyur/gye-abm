@@ -1,0 +1,165 @@
+# %% [markdown]
+# # The Jackson comparison again, with calibrated fire spread
+#
+# Plan: the last step of `analysis/plan_fire_calibration.md`. Same seeds, policies and backends as
+# `analysis/jackson.py`; only the fire settings differ (`configs/fire/calibrated.yaml`).
+#
+#     make jackson-cal
+#
+# **SYNTHETIC GROUND TRUTH.** How people decide is synthetic; fire spread is fitted to real fires.
+
+# %%
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import polars as pl
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import analysis.jackson as J
+from analysis._style import BLUE, GRAY, INK, clean, finish, name, setup
+from gye_abm.metrics.ranking import ci, cube, tau
+
+PAIR = J.PAIR
+LANDS = {
+    "made-up land": ("jackson_madeup", "jackson_madeup_cal"),
+    "Jackson": ("jackson", "jackson_cal"),
+}
+SETUPS = {
+    "jackson_madeup": "made-up land",
+    "jackson": "Jackson",
+    "jackson_madeup_cal": "made-up land, calibrated fire",
+    "jackson_cal": "Jackson, calibrated fire",
+}
+BOOT = 2000
+
+
+def analyse(outcomes: dict[str, pl.DataFrame]) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """(effects per setup, backend and policy; answers)."""
+    cubes = {k: cube(v, backends=PAIR) for k, v in outcomes.items()}
+    ks = list(SETUPS)
+    pol, seeds = cubes[ks[0]].policies, cubes[ks[0]].seeds
+    if any(cubes[k].policies != pol or cubes[k].seeds != seeds for k in ks):
+        raise ValueError("setups differ in policies or seeds")
+    g = np.random.default_rng(0)
+    draws = [g.integers(0, len(seeds), len(seeds)) for _ in range(BOOT)]
+    E = np.stack([cubes[k].effects() for k in ks])
+    B = np.stack([np.stack([cubes[k].effects(s) for k in ks]) for s in draws])
+    rows = []
+    for i, k in enumerate(ks):
+        for b, be in enumerate(PAIR):
+            rank = np.argsort(np.argsort(E[i, b])) + 1
+            for j, p in enumerate(pol):
+                lo, hi = ci(B[:, i, b, j])
+                rows.append((SETUPS[k], be, p, float(E[i, b, j]), lo, hi, int(rank[j])))
+    per = pl.DataFrame(
+        rows,
+        schema=["setup", "backend", "policy", "effect_pct", "ci_lo", "ci_hi", "rank"],
+        orient="row",
+    )
+    out: list[tuple[str, str, str, str, float, float | None, float | None]] = []
+    for land, (old, new) in LANDS.items():
+        i, n = ks.index(old), ks.index(new)
+        for b, be in enumerate(PAIR):
+            lo, hi = ci(np.array([tau(x[i, b], x[n, b]) for x in B]))
+            out.append(
+                (
+                    "order",
+                    be,
+                    land,
+                    "tau, current vs calibrated fire",
+                    tau(E[i, b], E[n, b]),
+                    lo,
+                    hi,
+                )
+            )
+            for k in (old, new):
+                top = int(E[ks.index(k), b].argmin())
+                share = float((B[:, ks.index(k), b].argmin(axis=1) == top).mean())
+                out.append(
+                    ("best", be, SETUPS[k], pol[top], float(E[ks.index(k), b, top]), share, None)
+                )
+            for j, p in enumerate(pol):
+                lo, hi = ci(B[:, n, b, j] - B[:, i, b, j])
+                out.append(("change, points", be, p, land, float(E[n, b, j] - E[i, b, j]), lo, hi))
+    disc, code = pol.index("insurance_discount"), pol.index("code")
+    for i, k in enumerate(ks):
+        for b, be in enumerate(PAIR):
+            lo, hi = ci(B[:, i, b, disc] - B[:, i, b, code])
+            out.append(
+                (
+                    "discount minus code",
+                    be,
+                    SETUPS[k],
+                    "points",
+                    float(E[i, b, disc] - E[i, b, code]),
+                    lo,
+                    hi,
+                )
+            )
+    return per, pl.DataFrame(out, schema=J.SCHEMA, orient="row")
+
+
+def figure(per: pl.DataFrame, path: Path) -> None:
+    order = (
+        per.filter((pl.col("setup") == "made-up land") & (pl.col("backend") == "rules"))
+        .sort("effect_pct", descending=True)["policy"]
+        .to_list()
+    )
+    y = np.arange(len(order))
+    f, axes = plt.subplots(2, 2, figsize=(10, 7.6), sharey=True)
+    for r, (land, _) in enumerate(LANDS.items()):
+        for c, be in enumerate(PAIR):
+            ax = axes[r, c]
+            for setup_, color, dy, label in (
+                (land, GRAY, 0.15, "Current fire"),
+                (f"{land}, calibrated fire", BLUE, -0.15, "Calibrated fire"),
+            ):
+                t = per.filter((pl.col("setup") == setup_) & (pl.col("backend") == be))
+                t = t.join(pl.DataFrame({"policy": order, "y": y}), on="policy").sort("y")
+                ax.hlines(t["y"] + dy, t["ci_lo"], t["ci_hi"], color=color, lw=2)
+                ax.scatter(t["effect_pct"], t["y"] + dy, color=color, s=34, zorder=3, label=label)
+            ax.axvline(0, color=INK, lw=0.8)
+            ax.set_title(f"{land}: {name(be)}", loc="left", color=INK)
+            ax.set_yticks(y, [name(p) for p in order])
+            clean(ax, "x")
+            if r == 1:
+                ax.set_xlabel("Change in social cost against no policy, %")
+    axes[0, 1].legend(frameon=False, loc="lower right", fontsize=8)
+    finish(
+        f,
+        path,
+        "Policy effects with the current fire spread and with spread calibrated on real fires",
+        "Teton County's people, 1,200 homes, ten years, dry and extreme weather, 32 seeds, "
+        "95% intervals.\nSynthetic ground truth for how people decide; fire spread fitted to "
+        "three real fires (analysis/plan_fire_calibration.md).",
+    )
+
+
+def main(src: Path, out: Path) -> None:
+    setup()
+    out.mkdir(parents=True, exist_ok=True)
+    outcomes = {k: pl.read_parquet(src / k / "outcomes.parquet") for k in SETUPS}
+    J.SETUPS = SETUPS  # reuse the no-policy summary for these four setups
+    base = J.baselines(outcomes)
+    per, answers = analyse(outcomes)
+    answers = pl.concat([base, answers])
+    per.write_csv(out / "effects.csv", float_precision=4)
+    answers.write_csv(out / "answers.csv", float_precision=4)
+    figure(per, out / "jackson_calibrated.png")
+    with pl.Config(tbl_rows=200, fmt_str_lengths=60, tbl_width_chars=170, float_precision=2):
+        print(answers)
+        print(per)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", type=Path, default=Path("runs/grids"))
+    ap.add_argument("--out", type=Path, default=Path("analysis/figures/jackson_calibrated"))
+    a = ap.parse_args()
+    main(a.src, a.out)

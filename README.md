@@ -19,6 +19,7 @@ decision backends. Built to `SPEC.md` (Dec 7, 2026), milestones M0–M8.
 | Rerun of RQ3 | done | 82,176 more runs in three grids under a second locked plan (`analysis/plan2.md`), with the insurance gap and an RL input fault fixed. **Start here for results:** [Rerun](#rerun-the-policy-question-again) |
 | Jackson follow-ups | done | Exploratory, plans written before the runs: Teton County's people (6,912 runs) and Jackson's real land and household survey (4,608 runs). [Teton](#follow-up-teton-countys-people), [Jackson](#follow-up-jacksons-real-land) |
 | Fire spread vs a real fire | done | The 2018 Roosevelt Fire's run into Hoback Ranches, plan written before the runs. **The model's fire spreads far too fast and too evenly:** [check](#check-fire-spread-against-the-roosevelt-fire) |
+| Fire calibration | done, partly | Nine days of three real fires, plan written before the runs. Cuts the overshoot from about 50x to 2-3x on typical days, but misses the one big run and places fire no better than a direction-blind guess: [calibration](#calibration-fire-spread-fitted-to-three-real-fires). Opt-in: `configs/fire/calibrated.yaml` |
 
 The backend-swap identity test already exists (`tests/test_model.py`): (a) rules vs
 random backends share landscape, population, ignitions, wind, presence and tourists;
@@ -60,6 +61,8 @@ make teton                # the same policies with Teton County's people -> anal
 make map                  # Jackson's real land from public data in cache/downloads/ -> configs/communities/jackson_map.npz
 make jackson              # the same policies on Jackson's land (~2 h on 14 cores) -> analysis/figures/jackson/
 uv run python fit/prepare_roosevelt.py && uv run python analysis/roosevelt.py   # fire spread against a real fire (~30 s) -> analysis/figures/roosevelt/
+make fires && make calibrate  # fit fire spread to nine days of three real fires (~5 min) -> configs/fire/calibrated.yaml
+make jackson-cal          # the Jackson comparison with calibrated fire (~1 h) -> analysis/figures/jackson_calibrated/
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
@@ -686,14 +689,54 @@ not yet known. Policy rankings may change once spread is calibrated. **Limits:**
 fire; the whole 04:40 edge is lit, though much of it was quiet; weather from 45 km away and held
 constant for 12 hours; no firefighting; footprints may postdate the fire.
 
+### Calibration: fire spread fitted to three real fires
+
+The next step after the Roosevelt check: fit the spread settings to daily outlines of real fires and
+test them on fires they were not fitted to. Nine days: Roosevelt 2018 (23-25 September) and Fish Creek
+and Pack Trail 2024 near Togwotee Pass (4-8 September, 5 October), with fuels from before each fire.
+Cliff Creek and Berry (2016) could not be used: LANDFIRE's 2016 fuels already show them burned. Each day
+starts from one outline and runs to the next, about a day later, with the wind and fuel moisture
+changing every hour from the nearest airport's reports. Three settings are fitted on a fixed grid:
+how readily every fuel catches (`p_scale`), how strongly spread favors the downwind side (`wind_c2`),
+and the top speed (`spread_substeps`). Fit on Roosevelt and test on Togwotee, then the reverse.
+Plan in [`analysis/plan_fire_calibration.md`](analysis/plan_fire_calibration.md), sources in
+[`docs/fire_calibration.md`](docs/fire_calibration.md). **Real fires and weather; the model's fire, no
+firefighting.**
+
+![Fire spread before and after calibration](analysis/figures/fire_calibration/calibration.png)
+
+- **The overshoot shrinks from about 50 times to 2-3 times.** On days it was not fitted to, the current
+  settings burn 31-80 times the real growth at Togwotee and 51-59 times on Roosevelt's slow days.
+  Calibrated: 1.3-7 times (median 3) at Togwotee, and 0.7-0.8 times on Roosevelt's slow days.
+- **But it cannot get both slow days and the big run.** Fitted on the slow Togwotee days, it burns 3% of
+  Roosevelt's 23 September growth. Fitted on all nine, it still burns only 11%. In the model, weather
+  barely moves spread: fuel moisture of 3% against 8% changes how readily a cell catches by about a
+  fifth, and the top speed is fixed per weather preset rather than set by the wind.
+- **It places fire no better than a direction-blind guess.** Out of sample, its Sorensen overlap with the
+  real growth averages 0.17 at Togwotee and 0.15 on Roosevelt, against 0.16 and 0.23 for burning the
+  nearest cells in every direction. The current settings score 0.02-0.06 on all but the big day.
+- **The two folds disagree.** Roosevelt picks `p_scale` 0.5 and `wind_c2` 0.4; Togwotee 0.2 and 0.131.
+  Both pick the slowest top speed. By the plan's own test, the calibration helps but does not transfer
+  well, and it fails the bar of a factor of two.
+- **The settings fitted on all nine days** (`p_scale` 0.4, `wind_c2` 0.4, one step per tick) are in
+  [`configs/fire/calibrated.yaml`](configs/fire/calibrated.yaml). They are opt-in (`-c
+  configs/fire/calibrated.yaml`): the base defaults, and every result above, are unchanged.
+
+**What it would take.** Spread needs to answer to weather far more than it does: a lower moisture of
+extinction, so dry afternoons burn and damp nights do not, and a top speed that rises with wind, in
+place of a fixed number of steps. Those are changes to the fire model, not just to its settings. More
+fast days would also help; the only one here is 23 September. **Limits:** nine days of three fires;
+airport weather 30-45 km away; firefighting is not modeled, so the fitted spread includes its effect.
+
 ### What this means for real data
 
 - **Ask about money.** Whether subsidies beat mandates turns on how people respond to cost, subsidy and
   premium questions, so those need real answers before anything else.
 - **Get the fire right before the people.** On Jackson's real land the fire problem shrinks by an order
   of magnitude and most policy effects go with it, and the Roosevelt Fire check shows the model's fire
-  spreads about ten times too far in a day. Calibrating spread against dated outlines of several fires
-  (Roosevelt 2018, Cliff Creek 2016, Berry 2016) would settle more than any survey question.
+  spreads about ten times too far in a day. Calibrating on three fires cut that to two or three times on
+  typical days, but the model cannot tell a quiet day from a blow-up, so its fire model needs to answer
+  to wind and dryness before its settings can be fitted well.
 - **Find out how many tourists get warnings.** With the number of tourists, it decides whether alerts are
   the best policy here. Teton County publishes the second; no figure was found for the first.
 
@@ -935,6 +978,10 @@ Added for Teton County:
     become 1,264 home cells, of which each run uses 1,200.
 68. **LANDFIRE's fuel models are squeezed into six classes**, dense timber with shrubs becoming "lodgepole".
     The table is in `fit/prepare_map.py`.
+69. **Calibrated fire spread is opt-in.** `configs/fire/calibrated.yaml` cuts every fuel's `base_p` to 40%,
+    raises `wind_c2` to 0.4 and sets one CA step per tick; the base defaults stay as they were, so earlier
+    results reproduce. It is fitted with hourly airport weather, while model events hold a weather preset
+    for up to 12 hours.
 
 ## Observations from the rule baseline
 

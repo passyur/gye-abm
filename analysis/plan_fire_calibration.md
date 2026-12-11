@@ -57,4 +57,4 @@ in. Outlines from the air; their edges and times are approximate. Fuels in six c
 
 ## Deviations
 
-None yet.
+None in the calibration: run and analysed as planned. Added a figure.
