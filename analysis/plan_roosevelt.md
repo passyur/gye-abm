@@ -45,4 +45,4 @@ fuel models are squeezed into six classes.
 
 ## Deviations
 
-None yet.
+None: run and analysed as planned. Added a figure (`analysis/figures/roosevelt/roosevelt.png`).
