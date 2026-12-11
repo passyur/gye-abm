@@ -279,6 +279,10 @@ def test_every_policy_is_met_in_training(behavioral_model_dir: Path) -> None:
     assert [c.policy.name for c in _ppo(behavioral_model_dir, policy_configs=[]).episode_configs()]
 
 
+# another size of a policy that is trained on; used only by configs/grids/reach.yaml
+NOT_TRAINED_ON = {"insurance_discount_6.yaml"}
+
+
 def test_shipped_train_configs_cover_the_sanity_policies() -> None:
     cfg = load_ppo_config(CONFIGS / "train" / "ppo_human.yaml", ["human.kl_dollars=3000", "name=x"])
     assert cfg.human is not None and cfg.human.kl_dollars == 3000 and cfg.name == "x"
@@ -286,7 +290,7 @@ def test_shipped_train_configs_cover_the_sanity_policies() -> None:
         c = load_ppo_config(CONFIGS / "train" / f"{f}.yaml")
         assert {Path(p).name for p in c.policy_configs} == {
             p.name for p in (CONFIGS / "policies").glob("*.yaml")
-        }
+        } - NOT_TRAINED_ON
 
 
 # ------------------------------------------------------------------- backend
