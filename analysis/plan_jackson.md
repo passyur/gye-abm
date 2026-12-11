@@ -44,4 +44,7 @@ against a real fire.
 
 ## Deviations
 
-None yet.
+- Added after seeing the results: `jackson_parts.csv`, social cost split into homes lost, harm, public and
+  private spending, to explain why subsidies raise social cost on Jackson's land. Not one of the four
+  questions.
+- Otherwise run and analysed as planned, on commit `dbf2e10` with a clean tree in every manifest.

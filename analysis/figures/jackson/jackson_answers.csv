@@ -1,0 +1,111 @@
+question,backend,item,quantity,estimate,lo,hi
+1 no policy,rules,made-up land,homes and lodgings lost per year,24.6141,20.4918,29.1129
+1 no policy,rules,made-up land,people harmed in ten years,31.8906,26.7184,37.5938
+1 no policy,rules,made-up land,"social cost, $ per household-year",13599.9534,11910.6703,15479.7222
+1 no policy,behavioral_mnl,made-up land,homes and lodgings lost per year,25.7047,21.8400,29.7448
+1 no policy,behavioral_mnl,made-up land,people harmed in ten years,2.4844,1.5625,3.5156
+1 no policy,behavioral_mnl,made-up land,"social cost, $ per household-year",8528.3774,7530.0244,9588.9299
+1 no policy,rules,"made-up land, survey",homes and lodgings lost per year,11.0969,9.4888,12.9144
+1 no policy,rules,"made-up land, survey",people harmed in ten years,23.3594,18.9684,28.6102
+1 no policy,rules,"made-up land, survey","social cost, $ per household-year",8559.2082,7531.4521,9759.1190
+1 no policy,behavioral_mnl,"made-up land, survey",homes and lodgings lost per year,14.1422,12.2748,16.2317
+1 no policy,behavioral_mnl,"made-up land, survey",people harmed in ten years,2.2031,1.3281,3.1562
+1 no policy,behavioral_mnl,"made-up land, survey","social cost, $ per household-year",5410.0179,4864.0469,6009.8990
+1 no policy,rules,real land,homes and lodgings lost per year,3.0500,2.3500,3.8798
+1 no policy,rules,real land,people harmed in ten years,16.1562,11.2809,21.7656
+1 no policy,rules,real land,"social cost, $ per household-year",4472.5768,3506.6325,5571.6848
+1 no policy,behavioral_mnl,real land,homes and lodgings lost per year,2.9625,2.2171,3.9813
+1 no policy,behavioral_mnl,real land,people harmed in ten years,5.9062,3.3438,8.9062
+1 no policy,behavioral_mnl,real land,"social cost, $ per household-year",2751.6527,2211.1947,3347.0349
+1 no policy,rules,Jackson,homes and lodgings lost per year,1.6422,1.3343,2.0281
+1 no policy,rules,Jackson,people harmed in ten years,15.2969,10.4062,20.8750
+1 no policy,rules,Jackson,"social cost, $ per household-year",3954.7414,3057.9020,4997.0630
+1 no policy,behavioral_mnl,Jackson,homes and lodgings lost per year,1.8156,1.5063,2.2094
+1 no policy,behavioral_mnl,Jackson,people harmed in ten years,5.8281,3.3746,8.7512
+1 no policy,behavioral_mnl,Jackson,"social cost, $ per household-year",2383.1043,1907.1885,2930.7906
+2 order,rules,made-up land,tau with itself,0.8586,,
+2 order,behavioral_mnl,made-up land,tau with itself,0.8779,,
+2 order,rules,Jackson,tau with itself,0.8350,,
+2 order,behavioral_mnl,Jackson,tau with itself,0.4114,,
+2 order,rules,made-up land vs Jackson,tau,-0.2143,-0.3571,0.0000
+2 order,behavioral_mnl,made-up land vs Jackson,tau,-0.2857,-0.5000,0.2857
+2 best,rules,made-up land,insurance_discount,-29.9095,,
+2 best,rules,made-up land,share of resamples,0.9965,,
+2 best,behavioral_mnl,made-up land,landlord_requirement,-16.9797,,
+2 best,behavioral_mnl,made-up land,share of resamples,0.9575,,
+2 best,rules,"made-up land, survey",early_warning,-11.2724,,
+2 best,rules,"made-up land, survey",share of resamples,0.7520,,
+2 best,behavioral_mnl,"made-up land, survey",tourist_alerts,-2.4268,,
+2 best,behavioral_mnl,"made-up land, survey",share of resamples,0.4945,,
+2 best,rules,real land,tourist_alerts,-10.5029,,
+2 best,rules,real land,share of resamples,0.9805,,
+2 best,behavioral_mnl,real land,tourist_alerts,-11.6807,,
+2 best,behavioral_mnl,real land,share of resamples,0.9965,,
+2 best,rules,Jackson,tourist_alerts,-11.0197,,
+2 best,rules,Jackson,share of resamples,0.9955,,
+2 best,behavioral_mnl,Jackson,tourist_alerts,-13.4493,,
+2 best,behavioral_mnl,Jackson,share of resamples,1.0000,,
+"3 change, points",rules,subsidy,"made-up land, survey",16.7146,12.0972,21.2268
+"3 change, points",rules,subsidy_landlords,"made-up land, survey",16.9328,12.2883,21.4334
+"3 change, points",rules,code,"made-up land, survey",20.5090,15.3677,25.3182
+"3 change, points",rules,insurance_discount,"made-up land, survey",24.1542,19.1854,28.9635
+"3 change, points",rules,insurance_discount_6,"made-up land, survey",5.4346,3.1342,7.7986
+"3 change, points",rules,early_warning,"made-up land, survey",0.2440,-1.4489,2.0190
+"3 change, points",rules,tourist_alerts,"made-up land, survey",0.9815,-0.5802,2.5559
+"3 change, points",rules,landlord_requirement,"made-up land, survey",22.9887,17.8280,28.0131
+"3 change, points",behavioral_mnl,subsidy,"made-up land, survey",4.8599,2.6170,7.2694
+"3 change, points",behavioral_mnl,subsidy_landlords,"made-up land, survey",5.8823,3.4361,8.6717
+"3 change, points",behavioral_mnl,code,"made-up land, survey",13.1878,10.0978,16.1249
+"3 change, points",behavioral_mnl,insurance_discount,"made-up land, survey",4.7807,2.8804,6.8370
+"3 change, points",behavioral_mnl,insurance_discount_6,"made-up land, survey",1.2903,0.2545,2.8242
+"3 change, points",behavioral_mnl,early_warning,"made-up land, survey",0.5487,-0.4748,1.6312
+"3 change, points",behavioral_mnl,tourist_alerts,"made-up land, survey",-0.8867,-1.8965,-0.0610
+"3 change, points",behavioral_mnl,landlord_requirement,"made-up land, survey",14.5823,10.7049,18.3569
+"3 change, points",rules,subsidy,real land,24.8936,19.4400,31.1841
+"3 change, points",rules,subsidy_landlords,real land,24.3197,19.3239,30.3005
+"3 change, points",rules,code,real land,19.5331,14.5137,24.6371
+"3 change, points",rules,insurance_discount,real land,25.7097,19.5678,32.3217
+"3 change, points",rules,insurance_discount_6,real land,7.1848,4.1169,10.8309
+"3 change, points",rules,early_warning,real land,6.6049,1.4232,12.3497
+"3 change, points",rules,tourist_alerts,real land,0.8121,-2.9238,4.3304
+"3 change, points",rules,landlord_requirement,real land,21.1057,14.5882,27.4209
+"3 change, points",behavioral_mnl,subsidy,real land,6.5791,2.7781,10.2549
+"3 change, points",behavioral_mnl,subsidy_landlords,real land,7.4955,2.6666,12.1354
+"3 change, points",behavioral_mnl,code,real land,12.6270,9.2374,15.6743
+"3 change, points",behavioral_mnl,insurance_discount,real land,3.7266,-0.1588,7.0515
+"3 change, points",behavioral_mnl,insurance_discount_6,real land,0.9580,-0.3356,2.5317
+"3 change, points",behavioral_mnl,early_warning,real land,-1.0673,-5.8312,4.4836
+"3 change, points",behavioral_mnl,tourist_alerts,real land,-10.1406,-15.0022,-5.0878
+"3 change, points",behavioral_mnl,landlord_requirement,real land,14.1174,10.1596,17.8853
+"3 change, points",rules,subsidy,Jackson,29.7994,24.7412,35.9722
+"3 change, points",rules,subsidy_landlords,Jackson,30.2483,25.2800,36.3304
+"3 change, points",rules,code,Jackson,22.1764,17.2104,27.0393
+"3 change, points",rules,insurance_discount,Jackson,31.3585,25.3146,37.8345
+"3 change, points",rules,insurance_discount_6,Jackson,7.4534,5.4192,9.5348
+"3 change, points",rules,early_warning,Jackson,6.1717,1.6387,10.7654
+"3 change, points",rules,tourist_alerts,Jackson,0.2953,-3.2614,3.7483
+"3 change, points",rules,landlord_requirement,Jackson,26.0197,20.6503,31.2490
+"3 change, points",behavioral_mnl,subsidy,Jackson,10.1371,7.5529,13.0377
+"3 change, points",behavioral_mnl,subsidy_landlords,Jackson,11.4259,7.9568,15.1134
+"3 change, points",behavioral_mnl,code,Jackson,15.1764,11.9843,18.1883
+"3 change, points",behavioral_mnl,insurance_discount,Jackson,5.9477,3.8401,8.1530
+"3 change, points",behavioral_mnl,insurance_discount_6,Jackson,1.3710,0.3404,2.8899
+"3 change, points",behavioral_mnl,early_warning,Jackson,-0.3374,-6.3579,6.7471
+"3 change, points",behavioral_mnl,tourist_alerts,Jackson,-11.9092,-17.0609,-6.5751
+"3 change, points",behavioral_mnl,landlord_requirement,Jackson,17.1728,12.9332,21.3501
+4 discount minus code,rules,made-up land,points,-8.7357,-12.1845,-5.2245
+4 alerts,rules,made-up land,rank,7.0000,,
+4 discount minus code,behavioral_mnl,made-up land,points,8.9487,6.2264,11.4611
+4 alerts,behavioral_mnl,made-up land,rank,6.0000,,
+4 discount minus code,rules,"made-up land, survey",points,-5.0905,-8.1020,-2.4015
+4 alerts,rules,"made-up land, survey",rank,2.0000,,
+4 discount minus code,behavioral_mnl,"made-up land, survey",points,0.5416,-0.1837,1.2857
+4 alerts,behavioral_mnl,"made-up land, survey",rank,1.0000,,
+4 discount minus code,rules,real land,points,-2.5591,-4.9447,-0.5901
+4 alerts,rules,real land,rank,1.0000,,
+4 discount minus code,behavioral_mnl,real land,points,0.0483,-2.5503,2.3981
+4 alerts,behavioral_mnl,real land,rank,1.0000,,
+4 discount minus code,rules,Jackson,points,0.4464,-0.8966,2.2583
+4 alerts,rules,Jackson,rank,1.0000,,
+4 discount minus code,behavioral_mnl,Jackson,points,-0.2800,-1.1896,0.8372
+4 alerts,behavioral_mnl,Jackson,rank,1.0000,,

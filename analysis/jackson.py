@@ -41,6 +41,13 @@ BASE = {
     "harm_proxy": "people harmed in ten years",
     "social_cost_per_household_year": "social cost, $ per household-year",
 }
+PARTS = [
+    "structures_destroyed_per_year",
+    "harm_proxy",
+    "public_program_spend",
+    "private_mitigation_spend",
+    "social_cost_per_household_year",
+]
 BOOT = 2000
 SCHEMA = dict.fromkeys(["question", "backend", "item", "quantity"], pl.String) | dict.fromkeys(
     ["estimate", "lo", "hi"], pl.Float64
@@ -195,6 +202,24 @@ def fig_land(path: Path) -> None:
     )
 
 
+def parts(outcomes: dict[str, pl.DataFrame]) -> pl.DataFrame:
+    """Social cost split into its parts, seed means. Added after the runs (plan: Deviations)."""
+    return (
+        pl.concat(
+            [
+                outcomes[k]
+                .filter(pl.col("backend").is_in(PAIR))
+                .group_by(["backend", "policy"])
+                .agg(pl.col(c).mean() for c in PARTS)
+                .with_columns(pl.lit(label).alias("setup"))
+                for k, label in SETUPS.items()
+            ]
+        )
+        .select(["setup", "backend", "policy", *PARTS])
+        .sort(["setup", "backend", "policy"])
+    )
+
+
 def main(src: Path, out: Path) -> None:
     setup()
     out.mkdir(parents=True, exist_ok=True)
@@ -204,6 +229,7 @@ def main(src: Path, out: Path) -> None:
     answers = pl.concat([baselines(outcomes), rest])
     per.write_csv(out / "jackson_effects.csv", float_precision=4)
     answers.write_csv(out / "jackson_answers.csv", float_precision=4)
+    parts(outcomes).write_csv(out / "jackson_parts.csv", float_precision=1)
     fig_effects(per, out / "jackson.png")
     with pl.Config(tbl_rows=150, fmt_str_lengths=60, tbl_width_chars=170, float_precision=2):
         print(answers)

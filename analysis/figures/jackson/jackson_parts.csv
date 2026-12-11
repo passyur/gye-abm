@@ -1,0 +1,73 @@
+setup,backend,policy,structures_destroyed_per_year,harm_proxy,public_program_spend,private_mitigation_spend,social_cost_per_household_year
+Jackson,behavioral_mnl,baseline,1.8,5.8,0.0,10994812.5,2383.1
+Jackson,behavioral_mnl,code,1.7,5.8,362629.7,11278914.8,2387.2
+Jackson,behavioral_mnl,early_warning,1.8,5.2,0.0,11302781.2,2364.3
+Jackson,behavioral_mnl,insurance_discount,1.8,5.8,0.0,11085352.3,2381.4
+Jackson,behavioral_mnl,insurance_discount_6,1.8,5.8,0.0,11014404.7,2384.2
+Jackson,behavioral_mnl,landlord_requirement,1.7,5.8,0.0,11613441.4,2383.8
+Jackson,behavioral_mnl,subsidy,1.7,5.8,6523928.5,7181549.6,2516.6
+Jackson,behavioral_mnl,subsidy_landlords,1.7,5.8,6975317.6,7198810.5,2529.3
+Jackson,behavioral_mnl,tourist_alerts,1.8,3.9,0.0,10994750.0,2056.0
+Jackson,rules,baseline,1.6,15.3,0.0,12197691.4,3954.7
+Jackson,rules,code,1.5,15.2,362629.7,13465896.1,3980.1
+Jackson,rules,early_warning,1.6,13.1,0.0,13253333.6,3638.4
+Jackson,rules,insurance_discount,1.4,15.5,0.0,13393027.3,4003.1
+Jackson,rules,insurance_discount_6,1.6,15.5,0.0,12569307.0,3999.9
+Jackson,rules,landlord_requirement,1.5,15.3,0.0,13021497.7,3959.7
+Jackson,rules,subsidy,1.4,15.6,9125960.5,9758906.6,4313.2
+Jackson,rules,subsidy_landlords,1.4,15.5,9512603.9,9750480.5,4324.7
+Jackson,rules,tourist_alerts,1.6,12.5,0.0,12201012.5,3451.2
+made-up land,behavioral_mnl,baseline,25.7,2.5,0.0,13074676.6,8528.4
+made-up land,behavioral_mnl,code,20.7,2.3,362629.7,13713603.1,7259.2
+made-up land,behavioral_mnl,early_warning,25.7,1.7,0.0,13455293.8,8486.5
+made-up land,behavioral_mnl,insurance_discount,23.6,2.4,0.0,13296221.1,7973.9
+made-up land,behavioral_mnl,insurance_discount_6,25.2,2.5,0.0,13112332.8,8396.8
+made-up land,behavioral_mnl,landlord_requirement,20.0,2.2,0.0,14322368.8,7079.6
+made-up land,behavioral_mnl,subsidy,23.5,2.5,7498121.1,8456473.4,8125.9
+made-up land,behavioral_mnl,subsidy_landlords,23.0,2.5,8268049.2,8502883.6,8049.3
+made-up land,behavioral_mnl,tourist_alerts,25.7,1.7,0.0,13074682.8,8381.4
+made-up land,rules,baseline,24.6,31.9,0.0,20580604.7,13600.0
+made-up land,rules,code,17.4,25.9,362629.7,21574455.5,10764.5
+made-up land,rules,early_warning,24.8,19.2,0.0,21456439.8,11582.6
+made-up land,rules,insurance_discount,13.3,25.8,0.0,21862302.3,9670.5
+made-up land,rules,insurance_discount_6,22.1,30.7,0.0,20907100.8,12756.5
+made-up land,rules,landlord_requirement,16.1,24.7,0.0,21902330.5,10225.4
+made-up land,rules,subsidy,16.2,27.8,12722124.2,13764764.8,11047.1
+made-up land,rules,subsidy_landlords,16.1,27.7,13384403.9,13658646.1,11029.5
+made-up land,rules,tourist_alerts,24.6,21.9,0.0,20576570.3,11796.8
+"made-up land, survey",behavioral_mnl,baseline,14.1,2.2,0.0,12573881.2,5410.0
+"made-up land, survey",behavioral_mnl,code,13.6,2.2,362629.7,12876898.4,5310.3
+"made-up land, survey",behavioral_mnl,early_warning,14.1,1.5,0.0,12974940.6,5394.6
+"made-up land, survey",behavioral_mnl,insurance_discount,13.8,2.2,0.0,12684593.0,5334.9
+"made-up land, survey",behavioral_mnl,insurance_discount_6,14.1,2.2,0.0,12602236.7,5404.3
+"made-up land, survey",behavioral_mnl,landlord_requirement,13.5,2.1,0.0,13321805.5,5275.9
+"made-up land, survey",behavioral_mnl,subsidy,13.5,2.2,7470326.2,8200711.3,5420.9
+"made-up land, survey",behavioral_mnl,subsidy_landlords,13.5,2.2,7970913.7,8215179.3,5432.8
+"made-up land, survey",behavioral_mnl,tourist_alerts,14.1,1.4,0.0,12574782.8,5257.6
+"made-up land, survey",rules,baseline,11.1,23.4,0.0,20415115.6,8559.2
+"made-up land, survey",rules,code,10.8,23.3,362629.7,20789858.6,8507.8
+"made-up land, survey",rules,early_warning,11.2,15.3,0.0,21010088.3,7279.5
+"made-up land, survey",rules,insurance_discount,9.1,22.9,0.0,21000859.4,8001.0
+"made-up land, survey",rules,insurance_discount_6,10.8,23.1,0.0,20537079.7,8463.1
+"made-up land, survey",rules,landlord_requirement,10.4,22.5,0.0,21001853.9,8263.0
+"made-up land, survey",rules,subsidy,9.0,22.8,12540280.5,13347137.5,8239.0
+"made-up land, survey",rules,subsidy_landlords,9.0,22.8,12973101.2,13258138.7,8250.9
+"made-up land, survey",rules,tourist_alerts,11.1,17.9,0.0,20421282.8,7539.0
+real land,behavioral_mnl,baseline,3.0,5.9,0.0,11626375.8,2751.7
+real land,behavioral_mnl,code,2.5,5.9,362629.7,12213990.6,2674.7
+real land,behavioral_mnl,early_warning,3.0,5.2,0.0,11920858.6,2705.0
+real land,behavioral_mnl,insurance_discount,2.7,5.9,0.0,11818217.2,2676.3
+real land,behavioral_mnl,insurance_discount_6,2.9,5.9,0.0,11665432.0,2740.7
+real land,behavioral_mnl,landlord_requirement,2.4,5.9,0.0,12703138.3,2658.7
+real land,behavioral_mnl,subsidy,2.6,5.9,6635509.4,7522712.5,2794.5
+real land,behavioral_mnl,subsidy_landlords,2.5,5.8,7342457.0,7554482.0,2796.2
+real land,behavioral_mnl,tourist_alerts,3.0,4.0,0.0,11626489.8,2425.6
+real land,rules,baseline,3.1,16.2,0.0,11566523.4,4472.6
+real land,rules,code,2.3,15.5,362629.7,14264529.7,4322.5
+real land,rules,early_warning,3.1,13.8,0.0,12751121.1,4138.3
+real land,rules,insurance_discount,2.0,15.4,0.0,13759325.8,4181.7
+real land,rules,insurance_discount_6,2.9,16.4,0.0,12231830.5,4521.3
+real land,rules,landlord_requirement,2.1,15.5,0.0,13162400.8,4186.4
+real land,rules,subsidy,2.3,15.9,8733044.1,9485561.3,4606.5
+real land,rules,subsidy_landlords,2.2,15.6,9310519.5,9525373.4,4544.7
+real land,rules,tourist_alerts,3.1,13.2,0.0,11572460.9,3924.8

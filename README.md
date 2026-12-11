@@ -17,6 +17,7 @@ decision backends. Built to `SPEC.md` (Dec 7, 2026), milestones M0–M8.
 | M7 RL backend | done | PettingZoo parallel env (passes `parallel_api_test`), parameter-shared PPO, `hpc/train_rl.slurm`. 3 training seeds × 5 held-out eval seeds: **every policy beats rules on every seed** (15/15 sampled, 15/15 greedy; also 15/15 with the harm term removed). Spread across training seeds: sd $0.25M on a mean of −$4.2M per 10-year run (CV 6%) (`make train-rl`, `make rl-eval`) |
 | M8 Experiments | done | 30,648 runs in three grids (`make experiments`), every manifest carrying the hash of the locked `analysis/plan.md`. `make figures` deletes and redraws all figures and tables from the raw outputs, byte for byte the same each time (`checksums.json`). Slurm scripts are written but **have never run on a cluster** |
 | Rerun of RQ3 | done | 82,176 more runs in three grids under a second locked plan (`analysis/plan2.md`), with the insurance gap and an RL input fault fixed. **Start here for results:** [Rerun](#rerun-the-policy-question-again) |
+| Jackson follow-ups | done | Exploratory, plans written before the runs: Teton County's people (6,912 runs) and Jackson's real land and household survey (4,608 runs). [Teton](#follow-up-teton-countys-people), [Jackson](#follow-up-jacksons-real-land) |
 
 The backend-swap identity test already exists (`tests/test_model.py`): (a) rules vs
 random backends share landscape, population, ignitions, wind, presence and tourists;
@@ -55,6 +56,8 @@ make figures-rerun        # rerun: every figure and table -> analysis/figures/re
 make reach                # follow-up on warning reach and a realistic discount -> analysis/figures/reach/
 make tourists             # follow-up on tourist numbers and warnings -> analysis/figures/tourists/
 make teton                # the same policies with Teton County's people -> analysis/figures/teton/
+make map                  # Jackson's real land from public data in cache/downloads/ -> configs/communities/jackson_map.npz
+make jackson              # the same policies on Jackson's land (~2 h on 14 cores) -> analysis/figures/jackson/
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
@@ -603,10 +606,55 @@ here and the ground truth synthetic.
   the code and behavioral the reverse in all four setups. With Teton's people the behavioral side is clear (7.8
   points, 4.7 to 11.1) and the rules side isn't (3.3, −1.7 to 8.0).
 
+### Follow-up: Jackson's real land
+
+The same eight policies on a 10 km square of Jackson's real terrain, fuels, roads and buildings, with
+starting values from the full Teton County household survey (40% of homes already have some clear space;
+[`docs/teton_county.md`](docs/teton_county.md) has the sources). Exploratory, questions in
+[`analysis/plan_jackson.md`](analysis/plan_jackson.md): four setups that add the land and the survey one
+at a time, all with Teton County's people, 1,200 homes, ten years, dry and extreme weather, 32 seeds, 4,608
+runs. **The land and starting values are real; how people decide is still the synthetic ground truth.**
+
+![Policy effects on made-up land and on Jackson's](analysis/figures/jackson/jackson.png)
+
+- **Fire is a much smaller problem on the real land.** With no policy, homes lost per year fall from 24.6
+  (20.5 to 29.1) on made-up land to 1.6 (1.3 to 2.0) on Jackson's under rules, and social cost from $13,600 to
+  $3,950 per household-year (behavioral: 25.7 to 1.8 homes, $8,500 to $2,400). The land alone takes homes lost
+  to 3.0; the survey's head start on clear space alone, to 11.1. The made-up town is 79% forest; Jackson's
+  square is 30%.
+- **So policies that protect homes stop paying.** The code, the landlord requirement and both insurance
+  discounts change social cost by −0.1% to +1.5% on Jackson's land, from −1% to −30% on made-up land.
+  Subsidies now *raise* it, by 10% under rules (7.6 to 15.3) and 6% under behavioral (4.6 to 7.5): they spend
+  about $9M of public money over ten years to save a fifth of a home a year
+  ([`jackson_parts.csv`](analysis/figures/jackson/jackson_parts.csv)).
+- **Tourist alerts come first under both backends,** in every resample: −11% (−14 to −8) under rules and −13%
+  (−19 to −8) under behavioral, against seventh and sixth place on made-up land. They protect people, not
+  homes, and people are now most of what is left to lose.
+- **The order of the rest doesn't carry over.** Kendall's tau between made-up land and Jackson is −0.21
+  (−0.36 to 0.00) under rules and −0.29 (−0.50 to 0.29) under behavioral; made-up land agrees with itself at
+  0.86 and 0.88. Under behavioral Jackson agrees with itself at only 0.41: past first place, most policies are
+  too close to zero to order.
+- **Either change alone does most of it.** Against made-up land, the code's effect moves 20.5 points with
+  the survey values alone, 19.5 with the land alone and 22.2 with both (rules; behavioral 13.2, 12.6 and 15.2).
+  Tourist alerts' gain under behavioral comes from the land (−10.1 points) more than the survey (−0.9).
+- **Money against mandates disappears rather than reverses.** On made-up land rules prefers the discount to
+  the code by 8.7 points (5.2 to 12.2) and behavioral the reverse by 9.0 (6.2 to 11.5). On Jackson's land the
+  gaps are 0.5 (−0.9 to 2.3) and 0.3 (−0.8 to 1.2): neither does much.
+
+**Limits.** Roads stop fire more often on the real map, where they are long and straight: at the default
+road factor, made-up land loses about five times as many homes as Jackson's on the same seeds, and still
+more than twice as many with roads not damping fire at all (`docs/teton_county.md`). Fire spread has not been
+checked against a real fire, one household stands in for about three buildings, campgrounds, lodging
+and road capacities are placeholders, and the survey covers owners in five forest-edge neighborhoods.
+Program costs are placeholders too, so whether subsidies cost more than they save is not settled.
+
 ### What this means for real data
 
 - **Ask about money.** Whether subsidies beat mandates turns on how people respond to cost, subsidy and
   premium questions, so those need real answers before anything else.
+- **Get the land and the fire right before the people.** On Jackson's real land the fire problem shrinks
+  by an order of magnitude and most policy effects go with it. Checking fire spread against a real fire
+  (Cliff Creek 2016, Roosevelt 2018) and the road factor would settle more than any survey question.
 - **Find out how many tourists get warnings.** With the number of tourists, it decides whether alerts are
   the best policy here. Teton County publishes the second; no figure was found for the first.
 
