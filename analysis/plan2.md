@@ -104,4 +104,12 @@ retrained RL policies are scored against the survey separately, as a check on th
 
 ## Deviations
 
-None yet.
+Written 2026-12-11, after the results.
+
+- **Two sweep batches ran on earlier commits.** 1,250 of `sensitivity2`'s 24,576 cells ran just before this
+  plan was committed and 1,250 just after; the rest ran on the same commit as the other grids. All carry
+  this plan's hash. The code in between differs only in the RL backends, which the sweep does not use,
+  and 17 cells rerun on the current code came out identical.
+- **Added, exploratory:** `analysis/money_vs_mandates.py`, after seeing that every confirmed reversal sets a
+  money policy against a mandate.
+- **Follow-up:** `plan_reach.md`, planned before these results were read.

@@ -1,0 +1,10 @@
+world,tau,ci_lo,ci_hi,best_rules,best_behavioral
+valley_town__normal,0.23809523809523814,-0.14285714285714288,0.6190476190476191,insurance_discount,code
+valley_town__dry,0.33333333333333337,-0.33333333333333337,0.7142857142857143,tourist_alerts,tourist_alerts
+valley_town__extreme,0.04761904761904762,-0.33333333333333337,0.4285714285714286,insurance_discount,tourist_alerts
+resort_corridor__normal,0.33333333333333337,-0.14523809523809308,0.7142857142857143,insurance_discount,landlord_requirement
+resort_corridor__dry,0.04761904761904762,-0.14285714285714288,0.33333333333333337,tourist_alerts,tourist_alerts
+resort_corridor__extreme,0.4285714285714286,0.14047619047619267,0.5238095238095238,tourist_alerts,tourist_alerts
+park_edge_campground__normal,0.4285714285714286,-0.04761904761904762,0.8095238095238096,tourist_alerts,tourist_alerts
+park_edge_campground__dry,0.33333333333333337,0.04761904761904762,0.6190476190476191,tourist_alerts,tourist_alerts
+park_edge_campground__extreme,0.4285714285714286,0.14285714285714288,0.6190476190476191,tourist_alerts,tourist_alerts

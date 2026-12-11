@@ -1,0 +1,19 @@
+{
+  "rq3_by_world.csv": "6aefde1e37394ca9ccde024d84b00b9f67df42d7cbc212fa47f6e4db2e2a36ca",
+  "rq3_components.csv": "9aeb0d69ae09ee40d71eece6420e62d55c50ec1fb474f89f0b3c9767a8782b09",
+  "rq3_directions.csv": "76726110b51392923e09a606f749a2c51fe57f9383a4183b57972d6894b61e24",
+  "rq3_effects.csv": "c76dcfd37f751e21bdd50e75e709a000ab006afc4643723bf978eecee4fadb19",
+  "rq3_effects.png": "4c33e5d011071feaddbfe919956184d5dbaf68079b7afc8522230315d67926bd",
+  "rq3_hypotheses.csv": "68948cbb1de4f258f5039de7bcbbffbeec6b6058aa253d004d7823e915d4852b",
+  "rq3_mitigation_by_policy.csv": "5774c60b94b6976e1f5eb2cd180cec76e1d0ca9536a9707e3cb9c05ae6d6ad3e",
+  "rq3_money_vs_mandates.csv": "e06f9dc3eff90f16a94b4e7c5abb3aaf45eb010bf0ea2f78570465b47c8bd177",
+  "rq3_pairs.csv": "af01a720c84cf96f45b2442802bb9dc4eda26d7b7aeb0afd6f47d7e537bb05f1",
+  "rq3_pairs.png": "1dc15ee74986330de8c1e13dc938559942edb48b085af10ceeb8a7178a638e5b",
+  "rq3_ranks.png": "e866c13cb3e00c6a61ba821fcab00fa02c24da0163931a8eb2c0b7439ebeecf3",
+  "rq3_rerun_checks.csv": "48f9f40f78f20ff0d3c6762960bbe5aa4e69bf62241b41ef79aa5917fc505d66",
+  "rq3_rl_seeds.csv": "089a815d5ec641585247fd9fd1e47132bf157a785126fa7d4fe9bf603e98062d",
+  "rq3_sensitivity.csv": "beef5815a6fe670c7539cd088b9db355838c65a70f934dbd429f457790551912",
+  "rq3_sensitivity.png": "9f0534e157a8298b9be4c07f1c76ead33baf952606a4e14ab4f076dc1f81cc9f",
+  "rq3_sensitivity_drivers.csv": "10d9cbff4905e03ed0bd87837722b27c25bb591fc8fc21c56865588d58d38268",
+  "rq3_tau.csv": "72e1ca6a1558516e321160cd64767d2d782f168b49634a0d18108acf4124f52f"
+}

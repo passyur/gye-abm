@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach clean
 
 install:
 	uv sync
@@ -114,6 +114,11 @@ experiments-rerun:
 
 figures-rerun:
 	uv run python analysis/make_figures.py --rerun
+
+# Follow-up: warnings that reach few people, and a realistic discount (analysis/plan_reach.md)
+reach:
+	for g in reach reach_low; do uv run gye-grid configs/grids/$$g.yaml || exit 1; done
+	uv run python analysis/reach.py
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache

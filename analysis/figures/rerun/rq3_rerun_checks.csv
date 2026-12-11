@@ -1,0 +1,16 @@
+hypothesis,quantity,value,ci_lo,ci_hi,status,supported
+H4 the M8 reversals came from the survey gap,"discount minus subsidy_landlords, rules, points",-2.286898005212736,-3.6564848345889205,-0.9599690456558428,unresolved,false
+H4 the M8 reversals came from the survey gap,"discount minus subsidy_landlords, behavioral_mnl, points",-0.7232286343237886,-1.604129758591285,0.12385140788417039,unresolved,false
+H4 the M8 reversals came from the survey gap,"discount minus code, rules, points",-3.7198239452886277,-5.332325261630014,-2.2686132508484294,confirmed,false
+H4 the M8 reversals came from the survey gap,"discount minus code, behavioral_mnl, points",3.558550282300872,2.393299423379307,4.6239147587233775,confirmed,false
+H4 the M8 reversals came from the survey gap,"discount minus landlord_requirement, rules, points",-4.165356091918499,-5.785177544749397,-2.6843776627765545,confirmed,false
+H4 the M8 reversals came from the survey gap,"discount minus landlord_requirement, behavioral_mnl, points",2.9276441448045176,1.2759798676494694,4.245464414810046,confirmed,false
+H5 a code does not reach tourists under human-like RL,"change in tourists' evacuation delay, minutes, rl_human_s0",0.0030263659303382557,-0.005018854818414539,0.013358645291279916,within 0.1 min,true
+H5 a code does not reach tourists under human-like RL,"change in tourists' evacuation delay, minutes, rl_human_s1",0.0012690595660523071,-0.009276625171597986,0.013114860140123216,within 0.1 min,true
+H5 a code does not reach tourists under human-like RL,"change in tourists' evacuation delay, minutes, rl_human_s2",0.002436611004532422,-0.006336050256411352,0.012359888907049435,within 0.1 min,true
+H5 a code does not reach tourists under human-like RL,"change in people harmed per run, rl_human_s0",-0.03333333333333333,-0.125,0.03333333333333333,reported only,true
+H5 a code does not reach tourists under human-like RL,"change in people harmed per run, rl_human_s1",-0.08333333333333333,-0.21666666666666667,0.008333333333333333,reported only,true
+H5 a code does not reach tourists under human-like RL,"change in people harmed per run, rl_human_s2",-0.075,-0.19166666666666668,0.0,reported only,true
+H5 a code does not reach tourists under human-like RL,"change in social cost, $ per household-year, rl_human_s0",-236.13614728138324,-355.5918989722931,-123.36054456163268,reported only,true
+H5 a code does not reach tourists under human-like RL,"change in social cost, $ per household-year, rl_human_s1",-234.0368239205093,-365.72922811966157,-116.89808628252449,reported only,true
+H5 a code does not reach tourists under human-like RL,"change in social cost, $ per household-year, rl_human_s2",-226.02508454136958,-335.3385300138246,-125.25185215186762,reported only,true

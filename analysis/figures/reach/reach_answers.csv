@@ -1,0 +1,19 @@
+question,backend,quantity,estimate,ci_lo,ci_hi
+1 early warning,rules,"mean effect, %",-18.4686,-22.5940,-14.1107
+1 early warning,rules,change per +10 points of reach,0.0873,-0.1541,0.3466
+1 early warning,behavioral_mnl,"mean effect, %",-5.4667,-7.1567,-3.5187
+1 early warning,behavioral_mnl,change per +10 points of reach,0.1338,-0.0835,0.3698
+2 ranking,both,"tau, lower four levels",0.1429,-0.0476,0.5238
+2 ranking,both,"tau, higher four levels",0.1429,-0.0476,0.5238
+2 ranking,both,difference,0.0000,-0.2857,0.1905
+3 insurance_discount_6,rules,"social cost, %",-2.0021,-3.4903,-0.6583
+3 insurance_discount_6,rules,"homeowners with defensible space, points",1.8624,1.6675,2.0556
+3 insurance_discount_6,behavioral_mnl,"social cost, %",-0.5242,-1.2209,0.2228
+3 insurance_discount_6,behavioral_mnl,"homeowners with defensible space, points",0.5520,0.4281,0.6973
+3 insurance_discount,rules,"social cost, %",-11.4908,-15.1129,-7.4869
+3 insurance_discount,rules,"homeowners with defensible space, points",6.0122,5.7125,6.2956
+3 insurance_discount,behavioral_mnl,"social cost, %",-2.5973,-4.0411,-1.2375
+3 insurance_discount,behavioral_mnl,"homeowners with defensible space, points",2.7570,2.4646,3.0687
+"added level, reach 0.06",rules,"early warning, %",-19.4722,-23.1641,-15.5113
+"added level, reach 0.06",behavioral_mnl,"early warning, %",-6.7324,-8.8763,-4.5361
+"added level, reach 0.06",both,tau,0.1429,-0.0476,0.6190

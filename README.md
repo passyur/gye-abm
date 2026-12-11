@@ -16,6 +16,7 @@ decision backends. Built to `SPEC.md` (Dec 7, 2026), milestones M0–M8.
 | M6 LLM backend | done | 1-year run with a local model via Ollama (`qwen3:30b-a3b`, Q4_K_M): 827 model calls, **fallback rate 0.0**, 12 min. Cached rerun: **0 model calls**, 3 s, every output table identical (`make llm-demo` twice). Fallback rate in `backend_stats.json`, the manifest and the run log |
 | M7 RL backend | done | PettingZoo parallel env (passes `parallel_api_test`), parameter-shared PPO, `hpc/train_rl.slurm`. 3 training seeds × 5 held-out eval seeds: **every policy beats rules on every seed** (15/15 sampled, 15/15 greedy; also 15/15 with the harm term removed). Spread across training seeds: sd $0.25M on a mean of −$4.2M per 10-year run (CV 6%) (`make train-rl`, `make rl-eval`) |
 | M8 Experiments | done | 30,648 runs in three grids (`make experiments`), every manifest carrying the hash of the locked `analysis/plan.md`. `make figures` deletes and redraws all figures and tables from the raw outputs, byte for byte the same each time (`checksums.json`). Slurm scripts are written but **have never run on a cluster** |
+| Rerun of RQ3 | done | 82,176 more runs in three grids under a second locked plan (`analysis/plan2.md`), with the insurance gap and an RL input fault fixed. **Start here for results:** [Rerun](#rerun-the-policy-question-again) |
 
 The backend-swap identity test already exists (`tests/test_model.py`): (a) rules vs
 random backends share landscape, population, ignitions, wind, presence and tourists;
@@ -48,6 +49,10 @@ make experiments          # M8: the three grids and the non-LLM probes (~70 min 
 uv run python analysis/decision_quality.py --backends llm        # M8: LLM probes (needs `ollama serve`)
 uv run python analysis/decision_quality.py --persona-check 50    # M8: larger LLM persona check, ~20 min
 make figures              # M8 acceptance: every figure and table from raw outputs
+make train-rerun          # rerun: RL retrained on the premium survey and on all policies (several hours)
+make experiments-rerun    # rerun: the three grids of analysis/plan2.md (several hours on 14 cores; resumes)
+make figures-rerun        # rerun: every figure and table -> analysis/figures/rerun/
+make reach                # follow-up on warning reach and a realistic discount -> analysis/figures/reach/
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
@@ -377,6 +382,9 @@ Default policy: `rl_human_k10000_s0` (`backend.rl_human.model_dir`).
 > **The ground truth is synthetic.** None of this says what works in the real Greater
 > Yellowstone. It says whether a conclusion changes when only the decision model does.
 
+**RQ3 has been rerun** with two faults fixed, and some answers changed: see
+[Rerun](#rerun-the-policy-question-again). This section reports the first round as it was.
+
 Hypotheses and decision rules were fixed in [`analysis/plan.md`](analysis/plan.md) before the
 runs; what changed afterwards is listed there under "Deviations". Figures and tables:
 `analysis/figures/m8/`. Main grid: 8 policies × 6 backends × 9 worlds × 40 paired seeds.
@@ -389,8 +397,8 @@ runs; what changed afterwards is listed there under "Deviations". Figures and ta
 | H2 | At least one confirmed reversal | 3 of 21 pairs (also 3 at 99%) | **yes, but see below** |
 | H3 | Warnings *and* alerts do better under rules | warnings: 4.4 points better (2.7 to 6.1); alerts: the same (0.1, −1.9 to 1.9) | **no** (one of two) |
 
-- **The three reversals come from a gap in the survey, not from behavior.** All involve the
-  insurance discount. The synthetic survey never asks about premiums, so the behavioral model
+- **The three reversals coincide with a gap in the survey.** I took the gap to be their cause; the
+  rerun closed it and two of the three came back. All involve the insurance discount. The synthetic survey never asks about premiums, so the behavioral model
   has no premium term and mitigates exactly as it would with no policy. Rules does count premium
   savings. Leaving the discount out (exploratory, decided after seeing this): **no reversals** in
   15 pairs, 7 in the same order, 8 not settled, tau 0.07 (−0.07 to 0.87).
@@ -415,6 +423,8 @@ behavioral models the discount leaves mitigation unchanged (above).
 One more oddity: under human-like RL the defensible-space code *raises* social cost by 3.7%, in its
 training world too. The extra harm is mostly tourists leaving slightly later, and a building code
 should not affect tourists, so this looks like the network reacting to an input it should ignore.
+**Confirmed and fixed since:** the networks were shown every policy in force, whoever they were. Now a
+policy is shown only where it can change that agent's own costs or options.
 
 ### RQ1: match to the synthetic survey
 
@@ -468,32 +478,98 @@ about 6–7% of answers is still possible, and this is one small model.
 - Policy rankings under an LLM. `configs/grids/llm.yaml` has not been run.
 - Manifests record the commit plus "dirty": M8's code was not committed while the grids ran.
 
-## After M8: premiums in the survey, and real surveys
+## Rerun: the policy question again
 
-**The insurance gap is closed, but the M8 results above have not been rerun.** The survey can now
-also ask how a lower premium would change mitigation (`truth.premium_question`). A model fitted
-with that question (`make fit-premium`) responds to the discount; one fitted without it still
-cannot, and its manifest says so (`mitigation_cannot_respond_to`). Change in homes with
-defensible space under the 30% discount (valley town, dry), in percentage points:
+> **The ground truth is synthetic here too.** The results say whether a conclusion depends on who
+> drives the agents, not which policy works.
 
-| | homeowners | second homes |
-|---|---|---|
-| behavioral MNL, premiums asked | +2.4 (2.0 to 2.7) | +2.2 (1.5 to 2.9) |
-| behavioral GBT, premiums asked | +1.2 (0.9 to 1.5) | +0.6 (−0.1 to 1.3) |
-| behavioral, as in M8 | 0 | 0 |
-| rules (M8 runs) | +5.9 (5.4 to 6.3) | +8.9 (7.6 to 10.2) |
+Three fixes since M8: the survey now asks about premiums, so the behavioral model can respond to the
+insurance discount; RL networks see only the policies that can affect them; and there are 120 seeds
+per cell instead of 40. The plan, [`analysis/plan2.md`](analysis/plan2.md), was locked first and its
+hash is in every manifest. Figures and tables: `analysis/figures/rerun/`.
 
-(20 seeds for the behavioral rows, 40 for rules.) The size rests on a placeholder: in the
-synthetic truth, a dollar off the yearly premium counts like five off the price. What this does to
-the policy rankings is unknown until the experiments are rerun under a new plan.
+![Policy effects by backend](analysis/figures/rerun/rq3_effects.png)
 
-**The default model is still the old one** (`models/behavioral/truth_s0`), because the M8 runs and
-the trained `rl_human` policies belong to it. To study the discount, set
-`-o backend.behavioral.model_dir=models/behavioral/premium_s0`. `rl_human` and plain RL would need
-retraining to follow.
+| | Hypothesis | Result | Supported |
+|---|---|---|---|
+| H1 | Rules and behavioral rank policies alike, better than chance | tau 0.24, 95% CI −0.05 to 0.52 | **no** |
+| H2 | At least one confirmed reversal | 4 of 21 pairs (2 at 99%) | **yes** |
+| H3 | Warnings *and* alerts do better under rules | warnings: 5.0 points better (3.9 to 6.1); alerts: the same (0.8, −0.2 to 1.9) | **no** (one of two) |
+| H4 | M8's reversals came from the survey gap | two of the three came back, also at 99%; the third is not settled | **no** |
+| H5 | A building code no longer delays tourists under human-like RL | +0.001 to +0.003 min, all intervals within ±0.02 | **yes** |
 
-**Real surveys:** [`docs/survey.md`](docs/survey.md) has the file layout, what to ask, and how to
-fit and score. It has only been tried on made-up surveys.
+- **The two models disagree about money against mandates.** Every confirmed reversal sets a
+  money policy (subsidy, insurance discount) against a mandate (code, landlord requirement). Rules
+  prefers the money; the behavioral model prefers the mandate. The boosted-tree version (GBT) shows
+  the same four reversals.
+- **The reason is how strongly people respond to money.** Change in homes with defensible space, in
+  points:
+
+  | | subsidy | insurance discount | code | landlord requirement |
+  |---|---|---|---|---|
+  | rules | +5.0 | +5.0 | +7.4 | +10.9 |
+  | behavioral MNL | +1.3 | +1.9 | +6.8 | +11.6 |
+
+  A mandate does much the same in both. Money does two and a half to four times as much under rules.
+- **That pattern survives other placeholders better than the overall ranking** (exploratory, checked
+  after seeing the results). Discount against either mandate reverses in 28 of 32 settings; the other
+  four money-mandate pairs in 24 to 29. These count point estimates, not settled differences.
+- **Tourist alerts rank first under rules, both behavioral models and human-like RL,** cutting social
+  cost by 10–14%. They rank first in all 32 settings under rules and 28 under behavioral (M8: both in
+  only 17). They are still free here; they break even below $2,600 per household-year (behavioral).
+- **They rank first because tourists take most of the harm:** 95% of harmed households under
+  behavioral, 96% under rules. Harm is 68% and 86% of social cost.
+- **Sensitivity: not robust, narrowly.** Tau is positive in 28 of 32 settings (88%); the plan asked for
+  90%. By its rule, H1's tau holds only for the default placeholders. Agreement is higher where
+  clearing around homes works better (rank correlation −0.51 with the spread that remains,
+  p = 0.003), and perhaps where harm is priced higher (0.38, p = 0.03, before allowing for seven tests).
+- **Agreement depends on the outcome** (descriptive): tau 0.14 for homes lost, 0.24 for people harmed and
+  0.52 for households' own costs; these three intervals exclude zero.
+- **No policy moved its own target the wrong way** in 60 checks (M8: three, under plain RL).
+
+**The retrained RL.** Human-like RL scores as before on the survey (28, 29 and 29 of 29 effects; all
+six facts for every training seed, where the old one missed one for two seeds). No reversal against
+rules is confirmed, but it settles fewer pairs (7 of 21), and its ranking agrees with itself at only
+tau 0.30 between halves of its seeds. Plain RL, now trained on all eight policies, recovers 19 of 29
+effects. The building code *raises* its social cost by 2.0% (0.8 to 4.0). Evacuation doesn't change; with
+a minimum to meet, homeowners do less than they otherwise would. They choose full clearing 28.5 times a
+run instead of 33.3 (training seed 0, valley town, dry, 12 seeds), and the extra homes at the basic level
+don't make up for it. The cost rises under two of the three training seeds and not the third, so treat it as a
+habit of those networks, not a finding about codes.
+
+### Follow-up: fewer people warned, and a realistic discount
+
+Published figures for two placeholders are far from ours ([`docs/placeholders.md`](docs/placeholders.md)).
+Exploratory, with the questions written down first in
+[`analysis/plan_reach.md`](analysis/plan_reach.md); three towns, dry weather.
+
+![Policy effects as warnings reach more residents](analysis/figures/reach/reach.png)
+
+- **How many residents a warning reaches hardly changes what policies are worth.** From 17% to over 99%
+  hearing something, early warnings cut social cost by 18–19% under rules and 5–7% under behavioral,
+  with no clear trend, and the two backends' rankings agree no more or less. Reach does protect
+  residents, but most of the harm is to tourists, whose reach was not varied.
+- **A 5.65% discount, California's average, does far less than the 30% tested above.** Social cost: −2.0%
+  (−3.5 to −0.7) under rules against −11.5%; no clear effect under behavioral (−0.5%, −1.2 to 0.2)
+  against −2.6%.
+- **The planned range missed the lowest survey figure**, because I misread the setting: it is the chance
+  of hearing *each* of three warning levels. One level was added afterwards; see the plan's deviations.
+
+### What this means for real data
+
+- **Ask about money.** Whether subsidies beat mandates turns on how people respond to cost, subsidy and
+  premium questions, so those need real answers before anything else.
+- **Ask tourists.** They take most of the harm, and no published figure was found for how many get warnings.
+
+[`docs/survey.md`](docs/survey.md) has the file layout, what to ask, and how to fit and score. It has only
+been tried on made-up surveys. Optional questions on buying insurance, moving away and whether alerts
+arrived replace the rule backend's guesses where asked.
+
+**The default models are still the old ones** (`truth_s0`, `rl_human_k10000_s0`, `rl_small_s0`), so M8
+reproduces. The old behavioral model ignores the insurance discount. To use the new ones:
+`-o backend.behavioral.model_dir=models/behavioral/premium_s0`,
+`-o backend.rl_human.model_dir=models/rl/rl_human_premium_k10000_s0`,
+`-o backend.rl.model_dir=models/rl/rl_policies_s0`.
 
 ## Judgment calls to review
 
@@ -695,6 +771,22 @@ Added after M8:
     from it. Backends are not scored on a history they made up.
 60. **Survey weights apply to every fit, distance and bootstrap**, scaled to average 1. Standard
     errors cluster by respondent; strata and sampling stages are not modelled.
+
+Added for the rerun:
+
+61. **RL networks see a policy only where it can change that agent's own costs or options**
+    (`rl-features-v2`). Tourists see warning and alert policies, never a building code. Policies trained
+    before this still load and still see everything.
+62. **`warnings.reach` is per warning level**, with a separate draw for ready, set and go. Where all three
+    go out, the 75–85% default means at least 98% of residents hear one. Surveys measure that second
+    number, so the importer converts it, assuming all three levels were issued.
+63. **Insurance and moving follow the survey only if it asked.** Otherwise the rule backend decides, as
+    before, and the manifest says so (`fallback_decides`). Alert reach is printed as a setting and never
+    applied automatically, because it should be the same for every backend compared.
+64. **Part of `sensitivity2` ran on earlier commits** (2,500 of 24,576 cells, half of them just before the plan
+    was committed, with the same plan hash). The code in between differs only in the RL backends, which
+    that grid doesn't use; 17 cells rerun on the current code, two of them from those commits, came out
+    identical.
 
 ## Observations from the rule baseline
 

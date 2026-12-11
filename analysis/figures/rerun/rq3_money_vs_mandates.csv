@@ -1,0 +1,7 @@
+money,mandate,rules_prefers_money,behavioral_prefers_mandate,both,settings
+insurance_discount,code,30,30,28,32
+insurance_discount,landlord_requirement,29,31,28,32
+subsidy,code,29,32,29,32
+subsidy,landlord_requirement,26,31,25,32
+subsidy_landlords,code,29,31,28,32
+subsidy_landlords,landlord_requirement,26,30,24,32

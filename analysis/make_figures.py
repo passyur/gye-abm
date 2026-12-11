@@ -35,10 +35,11 @@ def rerun(runs: Path, out: Path) -> None:
     for g in RERUN_GRIDS:
         collect(load_grid(f"configs/grids/{g}.yaml"), grids.resolve())
 
-    from analysis import rq3_policy
+    from analysis import money_vs_mandates, rq3_policy
 
     clear(out)
     rq3_policy.main(grids / "main2", grids / "sensitivity2", out, rl_seeds=grids / "rl_seeds")
+    money_vs_mandates.main(grids / "main2", grids / "sensitivity2", out)
     checksums(out)
 
 
