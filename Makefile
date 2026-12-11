@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists clean
 
 install:
 	uv sync
@@ -119,6 +119,11 @@ figures-rerun:
 reach:
 	for g in reach reach_low; do uv run gye-grid configs/grids/$$g.yaml || exit 1; done
 	uv run python analysis/reach.py
+
+# Follow-up: other numbers of tourists, and other shares of them warned (analysis/plan_tourists.md)
+tourists:
+	uv run gye-grid configs/grids/tourists.yaml
+	uv run python analysis/tourists.py
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache

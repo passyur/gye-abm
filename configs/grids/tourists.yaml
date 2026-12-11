@@ -1,0 +1,43 @@
+# Exploratory: do tourist alerts still come first with fewer tourists, or with tourists who already
+# hear more or fewer warnings? Plan, written before the runs: analysis/plan_tourists.md.
+#   uv run gye-grid configs/grids/tourists.yaml
+name: tourists
+plan: analysis/plan_tourists.md
+configs: [configs/experiments/rl_small.yaml]
+overrides: [output.decision_log=none, output.agent_snapshots=false]
+policies:
+  - baseline
+  - subsidy
+  - subsidy_landlords
+  - code
+  - insurance_discount
+  - early_warning
+  - tourist_alerts
+  - landlord_requirement
+templates: [valley_town, resort_corridor, park_edge_campground]
+weather: [dry]
+seeds: {start: 9001, n: 24}
+backends:
+  rules: {overrides: [backend.name=rules]}
+  behavioral_mnl:
+    overrides:
+      - backend.name=behavioral
+      - backend.behavioral.variant=mnl
+      - backend.behavioral.model_dir=models/behavioral/premium_s0
+lhs:
+  n: 16
+  seed: 3
+  params:
+    tourist_reach:          # per warning level; 17% to 99% hear at least one of three
+      low: 0.06
+      high: 0.8             # what the alerts policy raises it to
+      set:
+        - warnings.reach.tourist={v}
+    tourist_scale:          # tourists per resident, relative to the defaults of 3, 4 and 5
+      low: 0.05
+      high: 1.0
+      scale:
+        - population.valley_town.tourist_ratio
+        - population.resort_corridor.tourist_ratio
+        - population.park_edge_campground.tourist_ratio
+tables: [outcomes]
