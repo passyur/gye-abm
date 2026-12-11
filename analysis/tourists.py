@@ -109,15 +109,17 @@ def fig(per: pl.DataFrame, path: Path) -> None:
             x = 100 * (1 - (1 - s["tourist_reach"].to_numpy()) ** 3)
             y = 100 * s["tourist_scale"].to_numpy()
             ax.scatter(x, y, s=70, color=color, zorder=3)
-            for xi, yi, r in zip(x, y, s.iter_rows(named=True), strict=True):
-                label = f"{r['alerts_effect_pct']:.0f}%".replace("-", "−")
-                if not won:
-                    label += f", {name(r['best_policy']).lower()} first"
-                side = "right" if xi > 70 else "left"
-                off = (-7, 4) if side == "right" else (7, 4)
-                ax.annotate(label, (xi, yi), off, textcoords="offset points", fontsize=8,
-                            color=INK, ha=side)  # fmt: skip
-        ax.set_title(name(be), loc="left", color=INK)
+            for xi, yi, e in zip(x, y, s["alerts_effect_pct"], strict=True):
+                text = f"{abs(e):.0f}%" if round(e) == 0 else f"−{-e:.0f}%"
+                ax.annotate(text, (xi, yi), (0, 7), textcoords="offset points", fontsize=8,
+                            color=INK, ha="center")  # fmt: skip
+        rivals = t.filter(pl.col("best_policy") != ALERTS)["best_policy"].unique(
+            maintain_order=True
+        )
+        best = " or ".join(name(r).lower() for r in rivals)
+        ax.set_title(
+            f"{name(be)}" + (f"; gray: {best} is best" if best else ""), loc="left", color=INK
+        )
         ax.set_xlabel("Tourists who hear at least one warning level, %")
         ax.set_xlim(0, 104)
         ax.set_ylim(0, 108)
@@ -127,7 +129,7 @@ def fig(per: pl.DataFrame, path: Path) -> None:
         f,
         path,
         "Where tourist alerts are the best policy",
-        "Each point is one setting. Blue: alerts cut social cost most; gray: another policy does. "
+        "Each point is one setting. Blue: alerts cut social cost most. "
         "Label: the alerts' effect.\nDry weather, three towns, 24 seeds. Alerts are free here. "
         "Synthetic ground truth.",
     )

@@ -53,6 +53,7 @@ make train-rerun          # rerun: RL retrained on the premium survey and on all
 make experiments-rerun    # rerun: the three grids of analysis/plan2.md (several hours on 14 cores; resumes)
 make figures-rerun        # rerun: every figure and table -> analysis/figures/rerun/
 make reach                # follow-up on warning reach and a realistic discount -> analysis/figures/reach/
+make tourists             # follow-up on tourist numbers and warnings -> analysis/figures/tourists/
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
@@ -517,6 +518,7 @@ hash is in every manifest. Figures and tables: `analysis/figures/rerun/`.
 - **Tourist alerts rank first under rules, both behavioral models and human-like RL,** cutting social
   cost by 10–14%. They rank first in all 32 settings under rules and 28 under behavioral (M8: both in
   only 17). They are still free here; they break even below $2,600 per household-year (behavioral).
+  **This depends on how many tourists already hear warnings:** see the second follow-up.
 - **They rank first because tourists take most of the harm:** 95% of harmed households under
   behavioral, 96% under rules. Harm is 68% and 86% of social cost.
 - **Sensitivity: not robust, narrowly.** Tau is positive in 28 of 32 settings (88%); the plan asked for
@@ -555,11 +557,32 @@ Exploratory, with the questions written down first in
 - **The planned range missed the lowest survey figure**, because I misread the setting: it is the chance
   of hearing *each* of three warning levels. One level was added afterwards; see the plan's deviations.
 
+### Follow-up: are tourist alerts still first with other tourists?
+
+How many tourists there are, and how many hear warnings, were in no sweep. Exploratory, with the questions
+written down first in [`analysis/plan_tourists.md`](analysis/plan_tourists.md); 16 settings, dry weather.
+
+![Where tourist alerts are the best policy](analysis/figures/tourists/tourists.png)
+
+- **Alerts are first only while enough tourists go unwarned.** They lead in 9 of 16 settings under both
+  backends (clearly in 4 under rules and 5 under behavioral), so by the plan's rule the result is sensitive
+  to these placeholders. Most of what alerts do here is warn people who would not have heard. They are first in every
+  setting where up to 83% of tourists hear at least one warning level, and in none from 88% up. The default is
+  78%, near that edge. No published figure was found.
+- **The number of tourists matters much less.** Alerts still come first with 12% of the default number, if few
+  of them are warned. Per 10 points more reach (per level), alerts lose 4.4 points of effect under rules
+  and 3.6 under behavioral; per 10 points fewer tourists, 1.1 and 0.9.
+- **Where alerts aren't first, the backends disagree about what is:** the insurance discount under rules, the
+  code under behavioral, in all seven settings. That pair is reversed in all 16.
+- **What alerts can cost ranges from almost nothing to $3,100 per household-year** under behavioral ($400 to
+  $8,900 under rules).
+
 ### What this means for real data
 
 - **Ask about money.** Whether subsidies beat mandates turns on how people respond to cost, subsidy and
   premium questions, so those need real answers before anything else.
-- **Ask tourists.** They take most of the harm, and no published figure was found for how many get warnings.
+- **Find out how many tourists get warnings.** That one number decides whether alerts are the best policy
+  here, and no published figure was found.
 
 [`docs/survey.md`](docs/survey.md) has the file layout, what to ask, and how to fit and score. It has only
 been tried on made-up surveys. Optional questions on buying insurance, moving away and whether alerts

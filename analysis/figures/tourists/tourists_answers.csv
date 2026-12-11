@@ -1,0 +1,14 @@
+question,backend,quantity,estimate,lo,hi
+1 alerts first,rules,settings of 16,9.0000,,
+1 alerts first,rules,"of those, lead is clear",4.0000,,
+1 alerts first,rules,share of settings,0.5625,,
+2 alerts' effect,rules,points per +10 points of tourist reach,4.4392,3.8002,5.0825
+2 alerts' effect,rules,points per +10 points of tourist numbers,-1.0890,-1.4168,-0.7598
+"3 break-even, $",rules,"median (lowest, highest)",3971.7763,414.1221,8864.9026
+1 alerts first,behavioral_mnl,settings of 16,9.0000,,
+1 alerts first,behavioral_mnl,"of those, lead is clear",5.0000,,
+1 alerts first,behavioral_mnl,share of settings,0.5625,,
+2 alerts' effect,behavioral_mnl,points per +10 points of tourist reach,3.5802,2.5423,4.5013
+2 alerts' effect,behavioral_mnl,points per +10 points of tourist numbers,-0.8902,-1.2284,-0.5861
+"3 break-even, $",behavioral_mnl,"median (lowest, highest)",1371.7769,0.4353,3128.5214
+4 money vs mandate,both,"discount/code reversed, of 16",16.0000,,
