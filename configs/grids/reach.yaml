@@ -1,0 +1,40 @@
+# Exploratory: do the policy conclusions survive warnings that reach as few people as surveys
+# found after real fires, and an insurance discount of the size insurers give?
+# Plan, written before the runs: analysis/plan_reach.md. Sources: docs/placeholders.md.
+#   uv run gye-grid configs/grids/reach.yaml
+name: reach
+plan: analysis/plan_reach.md
+configs: [configs/experiments/rl_small.yaml]
+overrides: [output.decision_log=none, output.agent_snapshots=false]
+policies:
+  - baseline
+  - subsidy
+  - subsidy_landlords
+  - code
+  - insurance_discount
+  - insurance_discount_6
+  - early_warning
+  - tourist_alerts
+  - landlord_requirement
+templates: [valley_town, resort_corridor, park_edge_campground]
+weather: [dry]
+seeds: {start: 8001, n: 40}
+backends:
+  rules: {overrides: [backend.name=rules]}
+  behavioral_mnl:
+    overrides:
+      - backend.name=behavioral
+      - backend.behavioral.variant=mnl
+      - backend.behavioral.model_dir=models/behavioral/premium_s0
+lhs:
+  n: 8                      # one value in each eighth of the range
+  seed: 2
+  params:
+    resident_reach:         # same for all residents; tourists stay at the 0.4 placeholder
+      low: 0.15
+      high: 0.85
+      set:
+        - warnings.reach.homeowner={v}
+        - warnings.reach.renter={v}
+        - warnings.reach.second_home={v}
+tables: [outcomes]

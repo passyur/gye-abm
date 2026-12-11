@@ -1,0 +1,6 @@
+# The insurance discount at the size California insurers give for doing all the work on a
+# property (average 5.65%, docs/placeholders.md source 4), not the 30% of insurance_discount.yaml.
+policy:
+  name: insurance_discount_6
+  insurance:
+    discount: 0.0565
