@@ -57,4 +57,7 @@ in. Outlines from the air; their edges and times are approximate. Fuels in six c
 
 ## Deviations
 
-None in the calibration: run and analysed as planned. Added a figure.
+- The calibration and the Jackson rerun ran as planned (the rerun on commit `22ad6ef`, a clean tree in
+  every manifest). Added a figure for each.
+- Added after seeing the rerun: `fire_size.csv`, cells burned per year and the most homes lost, to
+  explain why no fire reached a home.

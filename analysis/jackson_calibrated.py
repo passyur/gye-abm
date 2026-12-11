@@ -105,6 +105,23 @@ def analyse(outcomes: dict[str, pl.DataFrame]) -> tuple[pl.DataFrame, pl.DataFra
     return per, pl.DataFrame(out, schema=J.SCHEMA, orient="row")
 
 
+def fire_size(outcomes: dict[str, pl.DataFrame]) -> pl.DataFrame:
+    """Cells burned per year under no policy. Added after the runs (plan: Deviations)."""
+    return pl.concat(
+        [
+            outcomes[k]
+            .filter((pl.col("policy") == "baseline") & pl.col("backend").is_in(PAIR))
+            .group_by("weather")
+            .agg(
+                (pl.col("cells_burned").mean() / 10).alias("cells_burned_per_year"),
+                pl.col("structures_destroyed_per_year").max().alias("most_homes_lost_per_year"),
+            )
+            .with_columns(pl.lit(label).alias("setup"))
+            for k, label in SETUPS.items()
+        ]
+    ).select(["setup", "weather", "cells_burned_per_year", "most_homes_lost_per_year"])
+
+
 def figure(per: pl.DataFrame, path: Path) -> None:
     order = (
         per.filter((pl.col("setup") == "made-up land") & (pl.col("backend") == "rules"))
@@ -125,7 +142,7 @@ def figure(per: pl.DataFrame, path: Path) -> None:
                 ax.hlines(t["y"] + dy, t["ci_lo"], t["ci_hi"], color=color, lw=2)
                 ax.scatter(t["effect_pct"], t["y"] + dy, color=color, s=34, zorder=3, label=label)
             ax.axvline(0, color=INK, lw=0.8)
-            ax.set_title(f"{land}: {name(be)}", loc="left", color=INK)
+            ax.set_title(f"{land[0].upper()}{land[1:]}: {name(be)}", loc="left", color=INK)
             ax.set_yticks(y, [name(p) for p in order])
             clean(ax, "x")
             if r == 1:
@@ -151,10 +168,13 @@ def main(src: Path, out: Path) -> None:
     answers = pl.concat([base, answers])
     per.write_csv(out / "effects.csv", float_precision=4)
     answers.write_csv(out / "answers.csv", float_precision=4)
+    sizes = fire_size(outcomes).sort(["setup", "weather"])
+    sizes.write_csv(out / "fire_size.csv", float_precision=1)
     figure(per, out / "jackson_calibrated.png")
     with pl.Config(tbl_rows=200, fmt_str_lengths=60, tbl_width_chars=170, float_precision=2):
         print(answers)
         print(per)
+        print(sizes)
 
 
 if __name__ == "__main__":

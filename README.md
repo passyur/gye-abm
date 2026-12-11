@@ -19,7 +19,7 @@ decision backends. Built to `SPEC.md` (Dec 7, 2026), milestones M0–M8.
 | Rerun of RQ3 | done | 82,176 more runs in three grids under a second locked plan (`analysis/plan2.md`), with the insurance gap and an RL input fault fixed. **Start here for results:** [Rerun](#rerun-the-policy-question-again) |
 | Jackson follow-ups | done | Exploratory, plans written before the runs: Teton County's people (6,912 runs) and Jackson's real land and household survey (4,608 runs). [Teton](#follow-up-teton-countys-people), [Jackson](#follow-up-jacksons-real-land) |
 | Fire spread vs a real fire | done | The 2018 Roosevelt Fire's run into Hoback Ranches, plan written before the runs. **The model's fire spreads far too fast and too evenly:** [check](#check-fire-spread-against-the-roosevelt-fire) |
-| Fire calibration | done, partly | Nine days of three real fires, plan written before the runs. Cuts the overshoot from about 50x to 2-3x on typical days, but misses the one big run and places fire no better than a direction-blind guess: [calibration](#calibration-fire-spread-fitted-to-three-real-fires). Opt-in: `configs/fire/calibrated.yaml` |
+| Fire calibration | done, partly | Nine days of three real fires, plan written before the runs. Cuts the overshoot from about 50x to 2-3x on typical days, but misses the one big run and places fire no better than a direction-blind guess. With it, fire in the Jackson comparison almost never reaches a home: [calibration](#calibration-fire-spread-fitted-to-three-real-fires). Opt-in: `configs/fire/calibrated.yaml` |
 
 The backend-swap identity test already exists (`tests/test_model.py`): (a) rules vs
 random backends share landscape, population, ignitions, wind, presence and tourists;
@@ -721,6 +721,30 @@ firefighting.**
 - **The settings fitted on all nine days** (`p_scale` 0.4, `wind_c2` 0.4, one step per tick) are in
   [`configs/fire/calibrated.yaml`](configs/fire/calibrated.yaml). They are opt-in (`-c
   configs/fire/calibrated.yaml`): the base defaults, and every result above, are unchanged.
+
+**The Jackson comparison with calibrated fire** (`make jackson-cal`; the same 32 seeds, policies and
+backends as above, only the fire settings changed; 2,304 runs):
+
+![Policy effects with current and calibrated fire](analysis/figures/jackson_calibrated/jackson_calibrated.png)
+
+- **Fire almost never reaches a home.** In all 2,304 runs nobody was harmed, and one home was lost: on
+  made-up land, in one seed's ten years of extreme weather, with or without most policies. Fires
+  burn 14-32 cells a year (4-8 ha), against 1,200-4,100 cells (300-1,000 ha) with the current settings
+  ([`fire_size.csv`](analysis/figures/jackson_calibrated/fire_size.csv)).
+- **So every policy costs more than it saves.** Each one now raises social cost, from about 0% (tourist
+  alerts, which cost nothing when no one is near a fire) to +81% (subsidies with landlords). Earlier
+  warnings cost 10-37% for evacuations that turn out unneeded. "Best" is just "does least". The order
+  of policies agrees only partly with the current fire (Kendall's tau 0.50 and 0.64 on Jackson's land;
+  -0.14 on made-up land).
+- **Why the fires stay so small.** Calibration started each day from a fire many kilometres around;
+  model events start from one burning cell. At the calibrated catch rates, a single cell usually burns
+  out before the fire takes hold, the way a match can go out in damp grass. Real fires do grow from one
+  spark, so this is the model again, not the calibration's settings.
+
+The policy results swing from "every fire a blow-up" to "no fire ever arrives", and neither is credible.
+Losses in places like Jackson come from rare fast days, like 23 September, that this fire model cannot
+produce without overshooting every other day. **Until the fire model answers to wind and dryness, its
+policy rankings should not be read as findings about fire risk.**
 
 **What it would take.** Spread needs to answer to weather far more than it does: a lower moisture of
 extinction, so dry afternoons burn and damp nights do not, and a top speed that rises with wind, in
