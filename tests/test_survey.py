@@ -466,7 +466,9 @@ def test_alert_reach_is_reported_not_applied(cfg: Config, extra: SurveyData) -> 
         assert r[t]["lo"] - 0.03 < p < r[t]["hi"] + 0.03
     ov = reach_overrides(extra)
     got = load_config(overrides=ov).warnings.reach
-    assert got["tourist"] == pytest.approx(r["visitor"]["reach"], abs=0.006)
+    # the setting is per warning level; three chances must add up to the share who got any
+    assert 1 - (1 - got["tourist"]) ** 3 == pytest.approx(r["visitor"]["reach"], abs=0.006)
+    assert got["tourist"] < r["visitor"]["reach"]
     few = extra.subset(set(extra.respondents["id"].to_list()[:40]))
     assert reach_overrides(few) == []
     assert "warnings.reach.tourist stays a placeholder" in " ".join(survey_limits(few))

@@ -168,7 +168,7 @@ warnings:
   set_dist: 35
   # [PLACEHOLDER] Fire front distance (cells) for GO.
   go_dist: 20
-  # [PLACEHOLDER] Probability a warning reaches an agent, by type.
+  # [PLACEHOLDER] Probability that each warning level reaches an agent, by type.
   reach: {homeowner: 0.85, renter: 0.75, second_home: 0.8, tourist: 0.4}
 population:
   valley_town:

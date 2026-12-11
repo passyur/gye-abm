@@ -193,7 +193,7 @@ class WarningConfig(_Base):
             "second_home": 0.8,
             "tourist": 0.4,
         },
-        description=PH + "Probability a warning reaches an agent, by type.",
+        description=PH + "Probability that each warning level reaches an agent, by type.",
     )
 
 

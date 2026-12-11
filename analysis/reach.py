@@ -3,7 +3,12 @@
 #
 # Exploratory. The questions were written down in `analysis/plan_reach.md` before the runs.
 #
-#     uv run gye-grid configs/grids/reach.yaml && uv run python analysis/reach.py
+#     uv run gye-grid configs/grids/reach.yaml
+#     uv run gye-grid configs/grids/reach_low.yaml
+#     uv run python analysis/reach.py
+#
+# Reach is per warning level in the model. The figure shows the share of people who hear at least
+# one of the three levels, which is what surveys measure.
 #
 # **SYNTHETIC GROUND TRUTH.** Says how conclusions move with two placeholders, not what works.
 
@@ -27,13 +32,21 @@ PAIR = ["rules", "behavioral_mnl"]
 SMALL = "insurance_discount_6"
 OWNERS_DS = "ds_share_mean_homeowner"
 BOOT = 2000
+LOW = 0.06  # configs/grids/reach_low.yaml
+
+
+def any_level(per_level: float) -> float:
+    return 1 - (1 - per_level) ** 3
 
 
 def analyse(
     df: pl.DataFrame, pts: pl.DataFrame, n_boot: int = BOOT
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """(effect of each policy at each level, answers to the plan's three questions)."""
-    pts = pts.sort("resident_reach")
+    """(effect of each policy at each level, answers to the plan's three questions).
+
+    ``pts`` is one row per level. A level marked ``added`` counts only in the rows named so."""
+    pts = pts.sort("added", "resident_reach")
+    n_plan = int((~pts["added"]).sum())
     level = pts["resident_reach"].to_numpy()
     cubes = [cube(df.filter(pl.col("variant") == v), backends=PAIR) for v in pts["variant"]]
     pol, seeds = cubes[0].policies, cubes[0].seeds
@@ -54,6 +67,9 @@ def analyse(
     effects = pl.DataFrame(
         rows, schema=["reach", "backend", "policy", "effect_pct", "ci_lo", "ci_hi"], orient="row"
     )
+
+    E_all, B_all, level = E, B, level[:n_plan]
+    E, B = E[:n_plan], B[:, :n_plan]
 
     out: list[tuple[str, str, str, float, float, float]] = []
 
@@ -89,7 +105,7 @@ def analyse(
     # 3. the two discounts, over all levels
     ds = [
         cube(df.filter(pl.col("variant") == v), metric=OWNERS_DS, backends=PAIR)
-        for v in pts["variant"]
+        for v in pts["variant"][:n_plan]
     ]
     D = 100 * np.stack([d.cost[:, 1:] - d.cost[:, :1] for d in ds]).mean(axis=(0, 3))  # b, p, seed
     for p_name in (SMALL, "insurance_discount"):
@@ -99,6 +115,12 @@ def analyse(
             boot = np.array([D[b, j, s].mean() for s in draws])
             what = "homeowners with defensible space, points"
             add(f"3 {p_name}", be, what, D[b, j].mean(), boot)
+    for i in range(n_plan, len(pts)):
+        q = f"added level, reach {pts['resident_reach'][i]:.2f}"
+        for b, be in enumerate(PAIR):
+            add(q, be, "early warning, %", E_all[i, b, w], B_all[:, i, b, w])
+        t = np.array([tau(x[i][0, orig], x[i][1, orig]) for x in B_all])
+        add(q, "both", "tau", tau(E_all[i][0, orig], E_all[i][1, orig]), t)
     answers = pl.DataFrame(
         out, schema=["question", "backend", "quantity", "estimate", "ci_lo", "ci_hi"], orient="row"
     )
@@ -112,7 +134,7 @@ def fig(effects: pl.DataFrame, path: Path) -> None:
     for ax, be in zip(axes, PAIR, strict=True):
         for p, color in show.items():
             d = effects.filter((pl.col("backend") == be) & (pl.col("policy") == p)).sort("reach")
-            x = 100 * d["reach"].to_numpy()
+            x = 100 * any_level(d["reach"].to_numpy())
             ax.fill_between(x, d["ci_lo"], d["ci_hi"], color=color, alpha=0.15, lw=0)
             ax.plot(x, d["effect_pct"], color=color, lw=2, marker="o", ms=5, label=name(p))
         ax.axhline(0, color=MUTED, lw=0.8)
@@ -120,7 +142,7 @@ def fig(effects: pl.DataFrame, path: Path) -> None:
             ax.axvline(q, color=MUTED, lw=0.8, ls=":")
             ax.text(q + 1, 0.02, t, color=MUTED, fontsize=8, transform=ax.get_xaxis_transform())
         ax.set_title(name(be), loc="left", color=INK)
-        ax.set_xlabel("Residents reached by a warning, %")
+        ax.set_xlabel("Residents who hear at least one warning level, %")
         clean(ax)
     axes[0].set_ylabel("Change in social cost, %")
     axes[1].legend(frameon=False, fontsize=9)
@@ -132,11 +154,19 @@ def fig(effects: pl.DataFrame, path: Path) -> None:
     )
 
 
-def main(src: Path, out: Path) -> None:
+def main(src: Path, low: Path | None, out: Path) -> None:
     setup()
     out.mkdir(parents=True, exist_ok=True)
     df = pl.read_parquet(src / "outcomes.parquet")
-    effects, answers = analyse(df, pl.read_parquet(src / "variants.parquet"))
+    pts = pl.read_parquet(src / "variants.parquet").with_columns(added=pl.lit(False))
+    if low is not None and (low / "outcomes.parquet").exists():
+        extra = pl.read_parquet(low / "outcomes.parquet").with_columns(variant=pl.lit("low"))
+        df = pl.concat([df, extra.select(df.columns)])
+        row = {"variant": ["low"], "resident_reach": [LOW], "added": [True]}
+        pts = pl.concat([pts, pl.DataFrame(row)])
+    else:
+        print("no reach_low grid: the added level is left out")
+    effects, answers = analyse(df, pts)
     effects.write_csv(out / "reach_effects.csv", float_precision=4)
     answers.write_csv(out / "reach_answers.csv", float_precision=4)
     fig(effects, out / "reach.png")
@@ -147,6 +177,7 @@ def main(src: Path, out: Path) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", type=Path, default=Path("runs/grids/reach"))
+    ap.add_argument("--low", type=Path, default=Path("runs/grids/reach_low"))
     ap.add_argument("--out", type=Path, default=Path("analysis/figures/reach"))
     a = ap.parse_args()
-    main(a.src, a.out)
+    main(a.src, a.low, a.out)

@@ -6,6 +6,9 @@ agent in it, and never falls within an event. Each agent has one uniform draw
 per level per event; it receives level *l* iff the zone reached *l* and the draw
 is below its reach. Draws are exogenous, so a policy that raises reach changes
 who hears, holding the luck fixed.
+
+Reach is therefore *per level*: where a zone goes through all three, a reach of 0.5
+means 88% of people hear at least one. See :func:`per_level_reach`.
 """
 
 from __future__ import annotations
@@ -23,6 +26,12 @@ def effective_reach(cfg: WarningConfig, policy: PolicyConfig) -> dict[str, float
     if policy.tourist_alerts.tourist_reach is not None:
         reach["tourist"] = max(reach["tourist"], policy.tourist_alerts.tourist_reach)
     return {k: float(np.clip(v, 0.0, 1.0)) for k, v in reach.items()}
+
+
+def per_level_reach(share: float, levels: int = 3) -> float:
+    """The ``warnings.reach`` at which ``share`` of people get at least one warning, where
+    ``levels`` of them were issued. Surveys ask about the share; the model draws per level."""
+    return 1.0 - (1.0 - share) ** (1.0 / levels)
 
 
 class WarningSystem:

@@ -60,6 +60,7 @@ from gye_abm.truth.schema import (
     SurveyValidationError,
     load_survey,
 )
+from gye_abm.world.warnings import per_level_reach
 
 MIN_GROUP = 30  # fewer respondents than this and a group's behavior is mostly noise
 MIN_RESPONDENTS = 50
@@ -251,9 +252,12 @@ def alert_reach(data: SurveyData) -> pl.DataFrame:
 
 def reach_overrides(data: SurveyData) -> list[str]:
     """``alert_reach`` as ``-o`` settings, for the groups with enough answers. Never applied
-    automatically: it describes the place, so it should hold for every backend compared."""
+    automatically: it describes the place, so it should hold for every backend compared.
+
+    The survey measures who got *any* warning; the setting is the chance of getting each of
+    three levels, so the share is converted, assuming all three were issued."""
     return [
-        f"warnings.reach.{TENURE_TO_TYPE[r['tenure']]}={r['reach']:.2f}"
+        f"warnings.reach.{TENURE_TO_TYPE[r['tenure']]}={per_level_reach(r['reach']):.3f}"
         for r in alert_reach(data).iter_rows(named=True)
         if r["n"] >= MIN_GROUP
     ]

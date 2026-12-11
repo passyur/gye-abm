@@ -113,6 +113,9 @@ moves, and alert reach stays a placeholder.
 
 **Alert reach is never applied for you.** It describes the place, not one model of its people, so
 `fit_behavioral.py` prints it as `-o warnings.reach...` settings to add to *every* run you compare.
+The printed numbers are smaller than the survey's share on purpose. The model gives each person a
+separate chance to hear each of three warning levels, so 65% hearing *something* is 0.30 per level.
+This assumes all three levels were issued.
 Groups with fewer than 30 answers are left out. Two cautions: people who never knew they were
 warned will leave the question empty, which makes reach look too high, and memory fades.
 

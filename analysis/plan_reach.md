@@ -30,4 +30,16 @@ resident types within a level. Tourist reach is not varied because no figure was
 
 ## Deviations
 
-None yet.
+Written 2026-12-11, **after** seeing the eight levels' results.
+
+**The levels were set on a wrong comparison.** `warnings.reach` is the chance that *each* of three
+warning levels (ready, set, go) reaches someone, drawn separately. The surveys measured who got any
+official warning. Where all three levels are issued, the planned range of 0.15-0.85 is 39-99.7% of
+people hearing something, so it misses Gatlinburg's 17%; the two surveys correspond to 0.06 and 0.30.
+
+- **Added:** one level at 0.06, same seeds, policies and backends
+  (`configs/grids/reach_low.yaml`, 2,160 cells). Reported on its own, as the effect of early
+  warnings and the tau at that level. The answers to the three questions still use the eight
+  planned levels only.
+- The default of 0.75-0.85 is further from the surveys than "Why" says: 98% or more hear something.
+- The figure's axis shows the share who hear at least one level, so the surveys can be marked on it.

@@ -47,7 +47,7 @@ def main() -> None:
         for x in models.meta["limits"] or ["(nothing: it covers every question)"]:
             print(f"  - {x}")
         if reach := reach_overrides(data):
-            print("Warnings reached this share of people. To use it, add to every run you compare:")
+            print("Warning reach, per warning level. To use it, add to every run you compare:")
             print("  " + " ".join(f"-o {x}" for x in reach))
 
 

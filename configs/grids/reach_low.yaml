@@ -1,0 +1,34 @@
+# One level added to reach.yaml after its results were seen: warnings that reach as few people as
+# Gatlinburg's did. Why: "Deviations" in analysis/plan_reach.md.
+#   uv run gye-grid configs/grids/reach_low.yaml
+name: reach_low
+plan: analysis/plan_reach.md
+configs: [configs/experiments/rl_small.yaml]
+overrides:
+  - output.decision_log=none
+  - output.agent_snapshots=false
+  # 17% hear at least one of three warnings (Gatlinburg 2016): 1 - 0.83^(1/3) per level
+  - warnings.reach.homeowner=0.06
+  - warnings.reach.renter=0.06
+  - warnings.reach.second_home=0.06
+policies:
+  - baseline
+  - subsidy
+  - subsidy_landlords
+  - code
+  - insurance_discount
+  - insurance_discount_6
+  - early_warning
+  - tourist_alerts
+  - landlord_requirement
+templates: [valley_town, resort_corridor, park_edge_campground]
+weather: [dry]
+seeds: {start: 8001, n: 40}
+backends:
+  rules: {overrides: [backend.name=rules]}
+  behavioral_mnl:
+    overrides:
+      - backend.name=behavioral
+      - backend.behavioral.variant=mnl
+      - backend.behavioral.model_dir=models/behavioral/premium_s0
+tables: [outcomes]
