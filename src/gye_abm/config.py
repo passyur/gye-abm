@@ -724,6 +724,8 @@ def _mit_coefs() -> dict[str, float]:
         "neighbors_mitigated": 1.0,
         "cost_share": -4.0,
         "cost_share_x_subsidy": 4.0,
+        # a dollar off the yearly premium counts like five dollars off the price
+        "premium_saving": 20.0,
     }
 
 
@@ -783,6 +785,11 @@ class TruthConfig(_Base):
     )
     recall_years: int = Field(3, ge=1, description="Years of mitigation history per respondent.")
     n_vignettes: int = Field(8, ge=1, description="Evacuation vignettes per respondent.")
+    premium_question: bool = Field(
+        False,
+        description="Also ask how a lower insurance premium would change mitigation. Without it a "
+        "model fitted to the survey cannot respond to the insurance discount.",
+    )
     test_share: float = Field(0.3, gt=0, lt=1, description="Share of respondents held out.")
     facts: dict[str, FactState] = Field(
         default_factory=lambda: {f: cast(FactState, "on") for f in STYLIZED_FACTS},

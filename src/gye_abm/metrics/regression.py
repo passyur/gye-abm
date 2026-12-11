@@ -3,6 +3,10 @@
 Logit by Newton-Raphson (IRLS) with a tiny ridge for stability, OLS by least
 squares, a right-censored normal regression (Tobit) for delays that a probe
 capped, and a respondent-clustered bootstrap that resamples whole respondents.
+
+Every fit takes optional row weights ``w`` (survey weights, mean 1). They weight the
+likelihood; uncertainty must come from the clustered bootstrap or sandwich, never from
+the weighted Hessian alone.
 """
 
 from __future__ import annotations
@@ -32,7 +36,9 @@ def fit_logit(
     start: np.ndarray | None = None,
     max_iter: int = 50,
     tol: float = 1e-8,
+    w: np.ndarray | None = None,
 ) -> Fit:
+    sw = np.ones(len(y)) if w is None else w
     b = np.zeros(X.shape[1]) if start is None else start.astype(float).copy()
     pen = np.full(X.shape[1], l2)
     pen[0] = 0.0  # do not shrink the intercept
@@ -40,9 +46,9 @@ def fit_logit(
     for _ in range(max_iter):
         eta = np.clip(X @ b, -30, 30)
         p = 1.0 / (1.0 + np.exp(-eta))
-        w = p * (1 - p)
-        H = (X * w[:, None]).T @ X + np.diag(pen)
-        g = X.T @ (y - p) - pen * b
+        v = p * (1 - p) * sw
+        H = (X * v[:, None]).T @ X + np.diag(pen)
+        g = X.T @ ((y - p) * sw) - pen * b
         step = np.linalg.solve(H, g)
         b += step
         if np.max(np.abs(step)) < tol:
@@ -51,13 +57,22 @@ def fit_logit(
     return Fit(names, b, converged)
 
 
-def fit_ols(X: np.ndarray, y: np.ndarray, names: tuple[str, ...]) -> Fit:
+def fit_ols(
+    X: np.ndarray, y: np.ndarray, names: tuple[str, ...], w: np.ndarray | None = None
+) -> Fit:
+    if w is not None:
+        r = np.sqrt(w)
+        X, y = X * r[:, None], y * r
     b, *_ = np.linalg.lstsq(X, y, rcond=None)
     return Fit(names, b, True)
 
 
 def tobit_scores(
-    theta: np.ndarray, X: np.ndarray, y: np.ndarray, cens: np.ndarray
+    theta: np.ndarray,
+    X: np.ndarray,
+    y: np.ndarray,
+    cens: np.ndarray,
+    w: np.ndarray | None = None,
 ) -> tuple[float, np.ndarray]:
     """Log-likelihood and per-row scores of a right-censored normal regression.
 
@@ -69,11 +84,12 @@ def tobit_scores(
     z = (y - X @ b) / s
     ll_u = -ls - 0.5 * z * z - 0.5 * np.log(2 * np.pi)
     ll_c = log_ndtr(-z)
-    ll = float(np.sum(np.where(cens, ll_c, ll_u)))
+    sw = np.ones(len(y)) if w is None else w
+    ll = float(np.sum(np.where(cens, ll_c, ll_u) * sw))
     lam = np.exp(-0.5 * z * z - 0.5 * np.log(2 * np.pi) - ll_c)  # phi(z) / (1 - Phi(z))
     w_b = np.where(cens, lam, z) / s
     w_s = np.where(cens, lam * z, z * z - 1.0)
-    return ll, np.column_stack([X * w_b[:, None], w_s])
+    return ll, np.column_stack([X * (w_b * sw)[:, None], w_s * sw])
 
 
 def fit_tobit(
@@ -83,6 +99,7 @@ def fit_tobit(
     names: tuple[str, ...],
     *,
     start: np.ndarray | None = None,
+    w: np.ndarray | None = None,
 ) -> Fit:
     """Coefficients plus a final ``log_sigma``. Equals OLS (ML sigma) with no censoring."""
     from scipy.optimize import minimize
@@ -92,7 +109,7 @@ def fit_tobit(
         start = np.append(b0, np.log(max(float(np.std(y - X @ b0)), 1e-3)))
 
     def f(t: np.ndarray) -> tuple[float, np.ndarray]:
-        ll, S = tobit_scores(t, X, y, cens)
+        ll, S = tobit_scores(t, X, y, cens, w)
         return -ll, -S.sum(axis=0)
 
     res = minimize(f, start, jac=True, method="L-BFGS-B")
@@ -100,7 +117,12 @@ def fit_tobit(
 
 
 def tobit_cluster_cov(
-    theta: np.ndarray, X: np.ndarray, y: np.ndarray, cens: np.ndarray, ids: np.ndarray
+    theta: np.ndarray,
+    X: np.ndarray,
+    y: np.ndarray,
+    cens: np.ndarray,
+    ids: np.ndarray,
+    w: np.ndarray | None = None,
 ) -> np.ndarray:
     """Cluster-robust sandwich covariance (numerical Hessian of the analytic score)."""
     k = len(theta)
@@ -108,11 +130,11 @@ def tobit_cluster_cov(
     for j in range(k):
         e = np.zeros(k)
         e[j] = 1e-5
-        gp = tobit_scores(theta + e, X, y, cens)[1].sum(axis=0)
-        gm = tobit_scores(theta - e, X, y, cens)[1].sum(axis=0)
+        gp = tobit_scores(theta + e, X, y, cens, w)[1].sum(axis=0)
+        gm = tobit_scores(theta - e, X, y, cens, w)[1].sum(axis=0)
         H[:, j] = (gp - gm) / 2e-5
     H = 0.5 * (H + H.T)
-    S = tobit_scores(theta, X, y, cens)[1]
+    S = tobit_scores(theta, X, y, cens, w)[1]
     _, ci = np.unique(ids, return_inverse=True)
     Sc = np.zeros((ci.max() + 1, k))
     np.add.at(Sc, ci, S)

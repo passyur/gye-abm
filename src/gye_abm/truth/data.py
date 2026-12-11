@@ -9,9 +9,12 @@ from typing import Any
 import numpy as np
 import polars as pl
 
+from gye_abm.agents.actions import Action
 from gye_abm.agents.household import Attrs
 from gye_abm.agents.population import draw_household, draw_insured, draw_tourist
-from gye_abm.config import Config
+from gye_abm.config import Config, InsuranceDiscountPolicy, PolicyConfig
+from gye_abm.policy.actors import Insurer
+from gye_abm.policy.levers import OWNER_TYPES
 from gye_abm.seeding import Seeds, Stream
 from gye_abm.truth.schema import TENURE_TO_TYPE, ValidationReport, validate_tables
 
@@ -20,6 +23,27 @@ CUES = ("none", "smoke", "flames")
 NEIGHBORS_LEFT = (0.0, 25.0, 50.0, 75.0)
 SUBSIDY_LEVELS = (0.0, 25.0, 50.0, 75.0)
 SUBSIDY_P = (0.4, 0.2, 0.2, 0.2)
+PREMIUM_DISCOUNTS = (0.0, 10.0, 20.0, 30.0)  # percent off when mitigated
+PREMIUM_DISCOUNT_P = (0.4, 0.2, 0.2, 0.2)
+SURVEY_RISK = 0.5  # cell risk assumed when quoting premiums to survey respondents
+# the actions an insurer rewards: they take a home from no defensible space to some
+PREMIUM_ACTIONS = (Action.DS_BASIC, Action.DS_FULL)
+
+
+def discount_policy(discount_pct: float) -> PolicyConfig:
+    return PolicyConfig(insurance=InsuranceDiscountPolicy(discount=discount_pct / 100))
+
+
+def premium_saving(
+    cfg: Config, agent_type: str, insured: bool, ds_level: int, action: str, discount_pct: float
+) -> float:
+    """What a respondent is told their yearly premium would fall by, in USD."""
+    if not insured or ds_level or agent_type not in OWNER_TYPES or discount_pct <= 0:
+        return 0.0
+    if action not in PREMIUM_ACTIONS:
+        return 0.0
+    ins = Insurer(cfg.insurer, discount_policy(discount_pct))
+    return ins.premium(SURVEY_RISK, 0) - ins.premium(SURVEY_RISK, 1)
 
 
 @dataclass(frozen=True)
@@ -29,6 +53,7 @@ class Respondent:
     agent_type: str
     attrs: Attrs
     insured: bool
+    weight: float | None = None
 
     def row(self) -> dict[str, Any]:
         a = self.attrs
@@ -45,7 +70,23 @@ class Respondent:
             "insured": bool(self.insured),
             "has_vehicle": bool(a.has_vehicle),
             "familiarity_1to5": a.familiarity if visitor else None,
+            **({} if self.weight is None else {"weight": float(self.weight)}),
         }
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What a real respondent faced in one year: their home's state, and for each option the
+    survey put to them, the context columns it quoted (those it has; see ``OPTIONAL_MIT``)."""
+
+    ds: int
+    hardened: bool
+    go_bag: bool
+    quoted: dict[str, dict[str, float]]
+
+    def column(self, name: str) -> dict[str, float]:
+        """Option -> quoted value; empty if the survey did not ask."""
+        return {a: q[name] for a, q in self.quoted.items() if name in q}
 
 
 @dataclass
@@ -54,9 +95,12 @@ class SurveyDesign:
 
     seed: int
     respondents: list[Respondent]
-    mitigation_contexts: pl.DataFrame  # id, year, neighbors_mitigated_pct, subsidy_pct
+    # id, year, neighbors_mitigated_pct, subsidy_pct (and premium_discount_pct, if asked)
+    mitigation_contexts: pl.DataFrame
     vignette_designs: pl.DataFrame  # id, vignette_id, warning_level, cues, neighbors_left_pct
     landlord_u: dict[tuple[int, int], float]  # (id, year) -> uniform for landlord compliance
+    # real surveys: (id, year) -> the situation as it was. None: homes evolve with the answers
+    asked: dict[tuple[int, int], Asked] | None = None
 
     def respondents_table(self) -> pl.DataFrame:
         return pl.DataFrame([r.row() for r in self.respondents])
@@ -68,6 +112,9 @@ class SurveyDesign:
             mitigation_contexts=self.mitigation_contexts.filter(pl.col("id").is_in(list(ids))),
             vignette_designs=self.vignette_designs.filter(pl.col("id").is_in(list(ids))),
             landlord_u={k: v for k, v in self.landlord_u.items() if k[0] in ids},
+            asked=None
+            if self.asked is None
+            else {k: v for k, v in self.asked.items() if k[0] in ids},
         )
 
 
@@ -99,6 +146,8 @@ def make_design(cfg: Config, seed: int | None = None) -> SurveyDesign:
             insured = draw_insured(atype, spec, r)
         respondents.append(Respondent(i, tenure, atype, attrs, insured))
         if atype != "tourist":
+            # its own stream, so asking about premiums changes no other question
+            q = seeds.rng(Stream.TRUTH_DESIGN, 2, i) if t.premium_question else None
             for year in range(1, t.recall_years + 1):
                 mit_rows.append(
                     {
@@ -110,6 +159,10 @@ def make_design(cfg: Config, seed: int | None = None) -> SurveyDesign:
                         ),
                     }
                 )
+                if q is not None:
+                    mit_rows[-1]["premium_discount_pct"] = float(
+                        PREMIUM_DISCOUNTS[q.choice(len(PREMIUM_DISCOUNTS), p=PREMIUM_DISCOUNT_P)]
+                    )
                 landlord_u[(i, year)] = float(r.random())
         for v in range(t.n_vignettes):
             vig_rows.append(

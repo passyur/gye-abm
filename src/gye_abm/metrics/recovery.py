@@ -19,6 +19,7 @@ import polars as pl
 from scipy.stats import wasserstein_distance
 
 from gye_abm.backends.behavioral_models import BehavioralModels
+from gye_abm.render.features import row_weights
 from gye_abm.truth.schema import WAIT_CHOICES
 
 Extract = Callable[[BehavioralModels], tuple[float, float]]
@@ -45,6 +46,7 @@ SIGN_MAP: list[tuple[str, str, Extract, str]] = [
     ("mitigation", "neighbors_mitigated", _mit("neighbors"), "mit neighbors"),
     ("mitigation", "cost_share", _mit("cost_share"), "mit cost_share"),
     ("mitigation", "cost_share_x_subsidy", _mit("cost_share_x_subsidy"), "mit cost x subsidy"),
+    ("mitigation", "premium_saving", _mit("premium_saving"), "mit premium saving"),
     *[
         ("evacuation", k, _ev("evacuate_own", f), f"evacuate_own {f}")
         for k, f in [
@@ -108,8 +110,11 @@ def sign_recovery(
     ``significant``: the CI excludes zero."""
     rows = []
     for group, key, extract, label in SIGN_MAP:
+        got = _estimate(models, extract)
+        if got is None:  # the survey did not ask about it
+            continue
         truth = float(truth_coef[group][key])
-        est, se = extract(models)
+        est, se = got
         rows.append(
             {
                 "group": group,
@@ -120,6 +125,38 @@ def sign_recovery(
                 "se": se,
                 "match": None if truth == 0 else bool(np.sign(est) == np.sign(truth)),
                 "significant": bool(np.isfinite(se) and abs(est) > z * se),
+            }
+        )
+    return pl.DataFrame(rows)
+
+
+def _estimate(models: BehavioralModels, extract: Extract) -> tuple[float, float] | None:
+    try:
+        return extract(models)
+    except ValueError:  # tuple.index: this model has no such feature
+        return None
+
+
+def effect_agreement(
+    backend: BehavioralModels, people: BehavioralModels, z: float = 1.96
+) -> pl.DataFrame:
+    """The same model fitted to a backend's answers and to real people's answers to the
+    same questions. With real people nobody knows the true effects, so only those their
+    own answers show clearly (``clear``: CI excludes zero) say anything about a backend."""
+    rows = []
+    for _, _, extract, label in SIGN_MAP:
+        a, b = _estimate(people, extract), _estimate(backend, extract)
+        if a is None or b is None:
+            continue
+        rows.append(
+            {
+                "effect": label,
+                "people": a[0],
+                "people_se": a[1],
+                "backend": b[0],
+                "backend_se": b[1],
+                "clear": bool(a[1] > 0 and abs(a[0]) > z * a[1]),
+                "same_sign": bool(np.sign(a[0]) == np.sign(b[0])),
             }
         )
     return pl.DataFrame(rows)
@@ -149,17 +186,36 @@ def _shares(df: pl.DataFrame, col: str, cats: list[str], weight: str | None = No
 
 def _yearly_outcome(tables: dict[str, pl.DataFrame]) -> pl.DataFrame:
     """Per respondent-year: the action(s) taken, 'none' if nothing. A year with k
-    actions taken counts 1/k for each (the truth allows several, the sim one)."""
+    actions taken counts 1/k for each (the truth allows several, the sim one), times
+    the respondent's survey weight."""
     m = tables["mitigation_actions"]
     taken = m.filter(pl.col("taken")).with_columns((1.0 / pl.len().over("id", "year")).alias("w"))
     years = m.select("id", "year").unique()
     none = years.join(taken.select("id", "year").unique(), on=["id", "year"], how="anti")
-    return pl.concat(
+    out = pl.concat(
         [
             taken.select("id", "year", "action", "w"),
             none.with_columns(pl.lit("none").alias("action"), pl.lit(1.0).alias("w")),
         ]
-    ).join(tables["respondents"].select("id", "tenure"), on="id")
+    )
+    y = out.join(_tenure_weight(tables), on="id")
+    return y.with_columns((pl.col("w") * pl.col("sw")).alias("w"))
+
+
+def _tenure_weight(tables: dict[str, pl.DataFrame]) -> pl.DataFrame:
+    """Respondent id, tenure and survey weight ``sw`` (1 if the survey has none)."""
+    r = tables["respondents"]
+    w = row_weights(r, r["id"].to_numpy())
+    sw = pl.lit(1.0) if w is None else pl.Series(w)
+    return r.select("id", "tenure", sw.alias("sw"))
+
+
+def _delays(v: pl.DataFrame, cap: float) -> tuple[np.ndarray, np.ndarray]:
+    """Wait-and-see delays (capped) and their weights; rows with no stated delay are skipped."""
+    d = v.filter(
+        pl.col("choice").is_in(list(WAIT_CHOICES)) & pl.col("stated_delay_min").is_not_null()
+    )
+    return np.minimum(d["stated_delay_min"].to_numpy().astype(float), cap), d["sw"].to_numpy()
 
 
 def distribution_match(
@@ -171,8 +227,8 @@ def distribution_match(
     backend is not penalised for delays it could not report. Delays compared are
     wait-and-see delays (first choice wait-and-see or prepare)."""
     rows: list[dict[str, object]] = []
-    tb = backend["vignettes"].join(backend["respondents"].select("id", "tenure"), on="id")
-    tt = truth["vignettes"].join(truth["respondents"].select("id", "tenure"), on="id")
+    tb = backend["vignettes"].join(_tenure_weight(backend), on="id")
+    tt = truth["vignettes"].join(_tenure_weight(truth), on="id")
     choices = sorted(set(tb["choice"].unique()) | set(tt["choice"].unique()))
     yb, yt = _yearly_outcome(backend), _yearly_outcome(truth)
     acts = sorted(set(yb["action"].unique()) | set(yt["action"].unique()))
@@ -188,26 +244,21 @@ def distribution_match(
                 {
                     "metric": "jsd_event_choice",
                     "group": name,
-                    "value": jsd(_shares(vb, "choice", choices), _shares(vt, "choice", choices)),
+                    "value": jsd(
+                        _shares(vb, "choice", choices, "sw"), _shares(vt, "choice", choices, "sw")
+                    ),
                 }
             )
             cap = np.inf if delay_cap_min is None else delay_cap_min
-            db, dt = (
-                np.minimum(
-                    df.filter(pl.col("choice").is_in(list(WAIT_CHOICES)))["stated_delay_min"]
-                    .to_numpy()
-                    .astype(float),
-                    cap,
+            (db, wb), (dt, wt) = (_delays(df, cap) for df in (vb, vt))
+            if len(db) and len(dt):
+                rows.append(
+                    {
+                        "metric": "wasserstein_delay_min",
+                        "group": name,
+                        "value": wasserstein_distance(db, dt, wb, wt),
+                    }
                 )
-                for df in (vb, vt)
-            )
-            rows.append(
-                {
-                    "metric": "wasserstein_delay_min",
-                    "group": name,
-                    "value": wasserstein_distance(db, dt),
-                }
-            )
         mb, mt = sel(yb), sel(yt)
         if mb.height and mt.height:
             rows.append(

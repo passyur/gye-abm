@@ -32,12 +32,13 @@ from gye_abm.agents.actions import (
     build_mask,
 )
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"
 SCHEMA_PATH = Path(__file__).with_name("survey_schema.json")
 
 Tenure = Literal["own", "rent", "second_home", "visitor"]
 WarningName = Literal["none", "ready", "set", "go"]
 CueName = Literal["none", "smoke", "flames"]
+TENURES: tuple[str, ...] = ("own", "rent", "second_home", "visitor")
 
 TENURE_TO_TYPE: dict[str, str] = {
     "own": "homeowner",
@@ -78,6 +79,8 @@ class RespondentRow(_Row):
     # optional; present in synthetic data, may be missing in a real survey
     has_vehicle: bool | None = None
     familiarity_1to5: int | None = Field(None, ge=1, le=5)
+    # survey weight: how many people like this one the respondent stands for (any scale)
+    weight: float | None = Field(None, gt=0)
 
 
 class MitigationActionRow(_Row):
@@ -89,6 +92,8 @@ class MitigationActionRow(_Row):
     neighbors_mitigated_pct: float | None = Field(None, ge=0, le=100)
     subsidy_pct: float | None = Field(None, ge=0, le=100)
     cost_usd: float | None = Field(None, ge=0)
+    # what the household's yearly insurance premium would fall by if it did this (0 = nothing)
+    premium_saving_usd: float | None = Field(None, ge=0)
 
 
 class VignetteRow(_Row):
@@ -256,16 +261,49 @@ def _all_mitigation_for(agent_type: str) -> tuple[Action, ...]:
     return tuple(a for a in m.allowed if a is not Action.NO_ACTION)
 
 
+_YES, _NO = ("true", "yes", "y", "1", "1.0"), ("false", "no", "n", "0", "0.0")
+
+
+def _tidy(name: str, df: pl.DataFrame) -> pl.DataFrame:
+    """Give each column the schema's type where that loses nothing (CSV files carry no
+    types: yes/no, 0/1, whole numbers read as decimals). Anything that does not fit is
+    left as it is, for the validator to report."""
+    out = []
+    for c, f in TABLES[name].model_fields.items():
+        if c not in df.columns:
+            continue
+        s, kinds = df[c], (f.annotation, *getattr(f.annotation, "__args__", ()))
+        if bool in kinds:
+            t = s.cast(pl.String).str.strip_chars().str.to_lowercase()
+            new = t.replace_strict(
+                {**dict.fromkeys(_YES, True), **dict.fromkeys(_NO, False)},
+                default=None,
+                return_dtype=pl.Boolean,
+            )
+        elif float in kinds:
+            new = s.cast(pl.Float64, strict=False)
+        elif int in kinds:
+            new = s.cast(pl.Float64, strict=False).cast(pl.Int64, strict=False)
+            if (new.cast(pl.Float64) != s.cast(pl.Float64, strict=False)).any():
+                continue  # 2.5 is not a whole number: do not round it away
+        else:
+            new = s.cast(pl.String).str.strip_chars()
+        if new.null_count() == s.null_count():
+            out.append(new.alias(c))
+    return df.with_columns(out)
+
+
 def load_tables(directory: Path) -> dict[str, pl.DataFrame]:
-    """Read each table from ``<name>.parquet`` or ``<name>.csv`` in ``directory``."""
+    """Read each table from ``<name>.parquet`` or ``<name>.csv`` in ``directory``.
+    Empty cells and ``NA`` are missing values."""
     out: dict[str, pl.DataFrame] = {}
     for name in TABLES:
         pq, csv = directory / f"{name}.parquet", directory / f"{name}.csv"
         if pq.exists():
             out[name] = pl.read_parquet(pq)
         elif csv.exists():
-            out[name] = pl.read_csv(csv)
-    return out
+            out[name] = pl.read_csv(csv, null_values=["", "NA", "NaN"], infer_schema_length=None)
+    return {k: _tidy(k, df) for k, df in out.items()}
 
 
 def load_survey(directory: Path) -> dict[str, pl.DataFrame]:

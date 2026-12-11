@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures clean
 
 install:
 	uv sync
@@ -50,6 +50,12 @@ facts:
 # M5: fit the behavioral backend (MNL + GBT) on the truth's fit split.
 fit:
 	uv run python fit/fit_behavioral.py --seed 0
+
+# The same, from a survey that also asks about premiums, so the insurance discount works.
+# Kept apart: the M8 runs and the human-like RL policies belong to truth_s0.
+fit-premium:
+	uv run python fit/fit_behavioral.py --seed 0 -o truth.premium_question=true \
+		--out models/behavioral/premium_s0
 
 # M5 acceptance: fitted MNL recovers truth signs on held-out respondents.
 recovery:

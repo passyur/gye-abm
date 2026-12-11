@@ -1,6 +1,6 @@
 {
   "title": "GYE wildfire survey schema",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "tables": {
     "respondents": {
       "additionalProperties": false,
@@ -80,6 +80,19 @@
           ],
           "default": null,
           "title": "Familiarity 1To5"
+        },
+        "weight": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weight"
         }
       },
       "required": [
@@ -163,6 +176,19 @@
           ],
           "default": null,
           "title": "Cost Usd"
+        },
+        "premium_saving_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Premium Saving Usd"
         }
       },
       "required": [

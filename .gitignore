@@ -5,6 +5,8 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 runs/
+# real survey answers: never commit
+surveys/
 analysis/figures/*.gif
 .DS_Store
 

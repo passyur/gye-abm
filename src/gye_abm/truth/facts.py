@@ -40,6 +40,7 @@ from gye_abm.metrics.regression import (
     fit_tobit,
     percentile_ci,
 )
+from gye_abm.render.features import row_weights
 from gye_abm.truth.schema import EVACUATE_CHOICES, WAIT_CHOICES
 
 # (fact, model, coefficient, expected sign)
@@ -125,6 +126,7 @@ class _Design:
     names: tuple[str, ...]
     kind: str  # logit | ols | tobit
     cens: np.ndarray | None = None  # right-censoring flags (tobit)
+    w: np.ndarray | None = None  # survey weights
 
 
 def _keep_identified(X: np.ndarray, names: list[str]) -> tuple[np.ndarray, tuple[str, ...]]:
@@ -159,7 +161,7 @@ def _designs(tables: dict[str, pl.DataFrame], cfg: Config) -> dict[str, _Design]
         exprs += [pl.col(c) for c in cols[5:]]
         has = {
             c: c in m.columns and m[c].null_count() == 0
-            for c in ("neighbors_mitigated_pct", "subsidy_pct", "cost_usd")
+            for c in ("neighbors_mitigated_pct", "subsidy_pct", "cost_usd", "premium_saving_usd")
         }
         if has["neighbors_mitigated_pct"]:
             cols.append("neighbors")
@@ -174,6 +176,9 @@ def _designs(tables: dict[str, pl.DataFrame], cfg: Config) -> dict[str, _Design]
                         "cost_share_x_subsidy"
                     )
                 )
+        if has["premium_saving_usd"]:  # a control, not one of the six facts
+            cols.append("premium_saving")
+            exprs.append((pl.col("premium_saving_usd") / pl.col("income")).alias("premium_saving"))
         X = m.select(exprs).to_numpy().astype(float)
         X, names = _keep_identified(X, cols)
         out["mit"] = _Design(
@@ -236,18 +241,21 @@ def _designs(tables: dict[str, pl.DataFrame], cfg: Config) -> dict[str, _Design]
                     "tobit" if cens.any() else "ols",
                     cens,
                 )
+    for design in out.values():
+        design.w = row_weights(resp, design.ids)
     return out
 
 
 def _fit(d: _Design, rows: np.ndarray | None = None, start: np.ndarray | None = None) -> Fit:
     X, y = (d.X, d.y) if rows is None else (d.X[rows], d.y[rows])
+    w = d.w if d.w is None or rows is None else d.w[rows]
     if d.kind == "logit":
-        return fit_logit(X, y, d.names, start=start)
+        return fit_logit(X, y, d.names, start=start, w=w)
     if d.kind == "tobit":
         assert d.cens is not None
         c = d.cens if rows is None else d.cens[rows]
-        return fit_tobit(X, y, c, d.names, start=start)
-    return fit_ols(X, y, d.names)
+        return fit_tobit(X, y, c, d.names, start=start, w=w)
+    return fit_ols(X, y, d.names, w)
 
 
 def _stats(fits: dict[str, Fit]) -> dict[str, float]:

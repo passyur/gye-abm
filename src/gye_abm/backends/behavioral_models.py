@@ -34,6 +34,7 @@ from scipy.optimize import minimize
 from scipy.special import logsumexp
 
 from gye_abm.render.features import (
+    COMPATIBLE_FINGERPRINTS,
     EVENT_ALTS,
     EVENT_FEATURES,
     MIT_FEATURES,
@@ -42,6 +43,8 @@ from gye_abm.render.features import (
     event_from_survey,
     mitigation_from_survey,
     renderer_fingerprint,
+    row_weights,
+    usable_mit_features,
 )
 
 FORMAT_VERSION = 1
@@ -126,9 +129,12 @@ def fit_mnl(
     alts: tuple[str, ...],
     *,
     l2: float = 1e-3,
+    w: np.ndarray | None = None,
 ) -> MNL:
-    """Penalised ML (L2 on everything but the constants), cluster-robust SEs by respondent."""
+    """Penalised ML (L2 on everything but the constants), cluster-robust SEs by respondent.
+    ``w``: survey weight per row."""
     n, K = X.shape
+    sw = np.ones(n) if w is None else w
     J = len(alts)
     if avail[np.arange(n), y].min() == 0:
         raise ValueError("a chosen alternative is unavailable")
@@ -142,9 +148,9 @@ def fit_mnl(
         V = np.concatenate([np.zeros((n, 1)), X @ B.T], axis=1)
         V = np.where(avail, V, -np.inf)
         lse = logsumexp(V, axis=1)
-        ll = float(np.sum(V[np.arange(n), y] - lse))
+        ll = float(np.sum((V[np.arange(n), y] - lse) * sw))
         P = np.exp(V - lse[:, None])
-        G = (Y - P)[:, 1:].T @ X - pen * B
+        G = ((Y - P)[:, 1:] * sw[:, None]).T @ X - pen * B
         return -(ll - 0.5 * float(np.sum(pen * B * B))), -G.ravel()
 
     res = minimize(
@@ -153,15 +159,16 @@ def fit_mnl(
     B = res.x.reshape(J - 1, K)
     V = np.concatenate([np.zeros((n, 1)), X @ B.T], axis=1)
     P = _probs(V, avail)
-    loglik = float(np.sum(np.log(np.maximum(P[np.arange(n), y], 1e-300))))
+    loglik = float(np.sum(np.log(np.maximum(P[np.arange(n), y], 1e-300)) * sw))
 
     # cluster-robust sandwich: H^-1 (sum_c s_c s_c') H^-1
     Pn = P[:, 1:]
     W = -np.einsum("ij,ik->ijk", Pn, Pn)
     W[:, np.arange(J - 1), np.arange(J - 1)] += Pn
+    W *= sw[:, None, None]
     H = np.einsum("ijk,ia,ib->jakb", W, X, X).reshape((J - 1) * K, (J - 1) * K)
     H += np.diag(pen.ravel())
-    S = np.einsum("ij,ia->ija", (Y - P)[:, 1:], X).reshape(n, -1)
+    S = np.einsum("ij,ia->ija", (Y - P)[:, 1:] * sw[:, None], X).reshape(n, -1)
     _, inv = np.unique(ids, return_inverse=True)
     Sc = np.zeros((inv.max() + 1, S.shape[1]))
     np.add.at(Sc, inv, S)
@@ -179,6 +186,7 @@ def fit_choice_logit(
     features: tuple[str, ...],
     *,
     l2: float = 1e-3,
+    w: np.ndarray | None = None,
 ) -> MNL:
     """Conditional logit for one-choice-per-group data (at most one row per group
     with ``y`` = 1) with an implicit outside option of utility 0 ("no action").
@@ -190,6 +198,9 @@ def fit_choice_logit(
     n, K = X.shape
     _, gi = np.unique(group, return_inverse=True)
     G = gi.max() + 1
+    sw = np.ones(n) if w is None else w  # one weight per respondent, so constant in a group
+    gw = np.ones(G)
+    gw[gi] = sw
     if np.bincount(gi, weights=y, minlength=G).max() > 1:
         raise ValueError("a group has more than one chosen row; use the binary logit")
     pen = np.full(K, l2)
@@ -205,8 +216,8 @@ def fit_choice_logit(
 
     def nll(b: np.ndarray) -> tuple[float, np.ndarray]:
         v, p, lse = parts(b)
-        ll = float(np.sum(v * y) - np.sum(lse))
-        grad = X.T @ (y - p) - pen * b
+        ll = float(np.sum(v * y * sw) - np.sum(lse * gw))
+        grad = X.T @ ((y - p) * sw) - pen * b
         return -(ll - 0.5 * float(np.sum(pen * b * b))), -grad
 
     res = minimize(nll, np.zeros(K), jac=True, method="L-BFGS-B", options={"maxiter": 2000})
@@ -216,8 +227,8 @@ def fit_choice_logit(
     px = X * p[:, None]
     sg = np.zeros((G, K))
     np.add.at(sg, gi, px)
-    H = X.T @ px - sg.T @ sg + np.diag(pen)
-    S = X * (y - p)[:, None]
+    H = X.T @ (px * sw[:, None]) - (sg * gw[:, None]).T @ sg + np.diag(pen)
+    S = X * ((y - p) * sw)[:, None]
     _, ci = np.unique(ids, return_inverse=True)
     Sc = np.zeros((ci.max() + 1, K))
     np.add.at(Sc, ci, S)
@@ -229,7 +240,7 @@ def fit_choice_logit(
         ("not_taken", "taken"),
         b[None, :],
         se[None, :],
-        float(np.sum(v * y) - np.sum(lse)),
+        float(np.sum(v * y * sw) - np.sum(lse * gw)),
         n,
         bool(res.success),
         cov,
@@ -279,15 +290,18 @@ def fit_linear(
     ids: np.ndarray,
     features: tuple[str, ...],
     cens: np.ndarray | None = None,
+    w: np.ndarray | None = None,
 ) -> Linear:
     """OLS, or a right-censored (Tobit) fit when any row is censored."""
     if cens is not None and cens.any():
         from gye_abm.metrics.regression import fit_tobit, tobit_cluster_cov
 
-        f = fit_tobit(X, y, cens, features)
-        cov = tobit_cluster_cov(f.coef, X, y, cens, ids)
+        f = fit_tobit(X, y, cens, features, w=w)
+        cov = tobit_cluster_cov(f.coef, X, y, cens, ids, w)
         se = np.sqrt(np.maximum(np.diag(cov), 0.0))
         return Linear(features, f.coef[:-1], se[:-1], float(np.exp(f.coef[-1])), len(y))
+    if w is not None:  # weighted least squares: scale rows, then everything below is right
+        X, y = X * np.sqrt(w)[:, None], y * np.sqrt(w)
     b, *_ = np.linalg.lstsq(X, y, rcond=None)
     r = y - X @ b
     _, inv = np.unique(ids, return_inverse=True)
@@ -328,6 +342,11 @@ class GBT:
         return np.asarray(self.delay.predict(np.atleast_2d(X)[:, 1:]))
 
 
+def _weighted_sd(x: np.ndarray, w: np.ndarray) -> float:
+    m = np.average(x, weights=w)
+    return float(np.sqrt(np.average((x - m) ** 2, weights=w)))
+
+
 def fit_gbt(
     Xm: np.ndarray,
     ym: np.ndarray,
@@ -336,6 +355,7 @@ def fit_gbt(
     Xd: np.ndarray,
     yd: np.ndarray,
     seed: int,
+    weights: tuple[np.ndarray | None, ...] = (None, None, None),
 ) -> GBT:
     from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 
@@ -347,11 +367,16 @@ def fit_gbt(
         "validation_fraction": 0.15,
         "random_state": seed,
     }
-    mit = HistGradientBoostingClassifier(**kw).fit(Xm[:, 1:], ym)
-    event = HistGradientBoostingClassifier(**kw).fit(Xe[:, 1:], ye)
-    delay = HistGradientBoostingRegressor(**kw).fit(Xd[:, 1:], yd)
+    wm, we, wd = weights
+    mit = HistGradientBoostingClassifier(**kw).fit(Xm[:, 1:], ym, sample_weight=wm)
+    # a small survey may have choices too rare to hold some out for early stopping
+    rare = np.unique(ye, return_counts=True)[1].min() < 10
+    ekw = {**kw, "early_stopping": False, "max_iter": 50} if rare else kw
+    event = HistGradientBoostingClassifier(**ekw).fit(Xe[:, 1:], ye, sample_weight=we)
+    delay = HistGradientBoostingRegressor(**kw).fit(Xd[:, 1:], yd, sample_weight=wd)
     resid = yd - delay.predict(Xd[:, 1:])
-    return GBT(mit, event, delay, float(np.std(resid)), tuple(int(c) for c in event.classes_))
+    sigma = float(np.std(resid)) if wd is None else _weighted_sd(resid, wd)
+    return GBT(mit, event, delay, sigma, tuple(int(c) for c in event.classes_))
 
 
 # --------------------------------------------------------------------- bundle
@@ -405,7 +430,10 @@ class BehavioralModels:
         meta = json.loads(man_path.read_text())
         if meta.get("format_version") != FORMAT_VERSION:
             raise ValueError(f"model format {meta.get('format_version')} != {FORMAT_VERSION}")
-        if meta.get("renderer_fingerprint") != renderer_fingerprint():
+        if meta.get("renderer_fingerprint") not in (
+            renderer_fingerprint(),
+            *COMPATIBLE_FINGERPRINTS,
+        ):
             raise ValueError(
                 f"model was fit with renderer {meta.get('renderer_version')} "
                 f"({meta.get('renderer_fingerprint')}); this code renders "
@@ -446,27 +474,35 @@ def fit_models(
     year, as backends answer), or ``auto`` (choose from the data).
     """
     Xm, ym, idm, _, yrm = mitigation_from_survey(tables, income_by_band)
-    groups = idm.astype(np.int64) * 1000 + yrm.astype(np.int64)
+    asked = usable_mit_features(tables)
+    # ascontiguousarray: same memory layout, so a refit gives the same bytes as before
+    Xm = np.ascontiguousarray(Xm[:, [MIT_FEATURES.index(f) for f in asked]])
+    wm = row_weights(tables["respondents"], idm)
+    # one number per respondent-year (real surveys have years like 2024 and any ids)
+    _, groups = np.unique(np.column_stack([idm, yrm]), axis=0, return_inverse=True)
     if mitigation == "auto":
         _, gi = np.unique(groups, return_inverse=True)
         mitigation = "choice" if np.bincount(gi, weights=ym).max() <= 1 else "binary"
     if mitigation == "choice":
-        mit = fit_choice_logit(Xm, ym, groups, idm, MIT_FEATURES)
+        mit = fit_choice_logit(Xm, ym, groups, idm, asked, w=wm)
     else:
         mit = fit_mnl(
             Xm,
             ym.astype(int),
             np.ones((len(ym), 2), dtype=bool),
             idm,
-            MIT_FEATURES,
+            asked,
             ("not_taken", "taken"),
+            w=wm,
         )
     Xe, ye, avail, logd, ide, cens = event_from_survey(tables)
-    event = fit_mnl(Xe, ye, avail, ide, EVENT_FEATURES, tuple(str(a) for a in EVENT_ALTS))
+    we = row_weights(tables["respondents"], ide)
+    event = fit_mnl(Xe, ye, avail, ide, EVENT_FEATURES, tuple(str(a) for a in EVENT_ALTS), w=we)
     # wait-and-see delay: only respondents whose first choice was to wait or prepare
     ok = np.isfinite(logd) & WAITED[ye]
-    delay = fit_linear(Xe[ok], logd[ok], ide[ok], EVENT_FEATURES, cens[ok])
-    g = fit_gbt(Xm, ym, Xe, ye, Xe[ok], logd[ok], seed) if gbt else None
+    wd = None if we is None else we[ok]
+    delay = fit_linear(Xe[ok], logd[ok], ide[ok], EVENT_FEATURES, cens[ok], wd)
+    g = fit_gbt(Xm, ym, Xe, ye, Xe[ok], logd[ok], seed, (wm, we, wd)) if gbt else None
     info = {
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
         "n_respondents": int(tables["respondents"].height),
@@ -474,6 +510,7 @@ def fit_models(
         "n_vignettes": len(ye),
         "n_delay_rows": int(ok.sum()),
         "mitigation_likelihood": mitigation,
+        "weighted": wm is not None,
         "packages": {p: version(p) for p in ("numpy", "scipy", "scikit-learn", "polars")},
         "python": platform.python_version(),
         **(meta or {}),

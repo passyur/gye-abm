@@ -9,7 +9,8 @@ were fit with and refuse to load under a different one).
 Mitigation (one row per available action; ``go_bag`` is the reference action)::
 
     const, act_ds_basic, act_ds_full, act_harden, act_ask_landlord,
-    rp_c, exp, renter, second_home, neighbors, cost_share, cost_share_x_subsidy
+    rp_c, exp, renter, second_home, neighbors, cost_share, cost_share_x_subsidy,
+    premium_saving
 
 Event (one row per situation)::
 
@@ -18,13 +19,18 @@ Event (one row per situation)::
 
 ``cost_share`` is the gross price over income; ``cost_share_x_subsidy`` times the
 subsidy share that applies to that action, so the subsidy offset is learned as
-an interaction, as in the survey design.
+an interaction, as in the survey design. ``premium_saving`` is the yearly premium
+cut an insured owner would get for the action, over income.
+
+A survey need not ask everything. A fitted model lists the mitigation features its
+survey could support (:func:`usable_mit_features`) and is given only those, so it
+cannot respond to what it was never told about; :func:`blind_spots` says what that is.
 """
 
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 import numpy as np
 import polars as pl
@@ -40,7 +46,9 @@ from gye_abm.agents.actions import (
 from gye_abm.agents.observation import Observation
 from gye_abm.policy.levers import SUBSIDISED
 
-RENDERER_VERSION = "features-v1"
+RENDERER_VERSION = "features-v2"  # v2 = v1 plus premium_saving
+# Renderers whose features are a subset of this one's, unchanged. Their models still load.
+COMPATIBLE_FINGERPRINTS = {"83dd81b48117": "features-v1"}
 
 TYPE_TO_TENURE = {
     "homeowner": "own",
@@ -68,7 +76,22 @@ MIT_FEATURES: tuple[str, ...] = (
     "neighbors",
     "cost_share",
     "cost_share_x_subsidy",
+    "premium_saving",
 )
+# survey column -> the features that need it (all others are always asked)
+OPTIONAL_MIT = {
+    "neighbors_mitigated_pct": ("neighbors",),
+    "cost_usd": ("cost_share", "cost_share_x_subsidy"),
+    "subsidy_pct": ("cost_share_x_subsidy",),
+    "premium_saving_usd": ("premium_saving",),
+}
+# without this feature, mitigation cannot respond to this
+BLIND_SPOTS = {
+    "neighbors": "what neighbors do",
+    "cost_share": "cost",
+    "cost_share_x_subsidy": "subsidies",
+    "premium_saving": "insurance discounts",
+}
 EVENT_FEATURES: tuple[str, ...] = (
     "const",
     "warn_ready",
@@ -105,6 +128,12 @@ def renderer_fingerprint() -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
+def blind_spots(features: Iterable[str]) -> list[str]:
+    """What a mitigation model with these features cannot respond to, in words."""
+    have = set(features)
+    return [text for f, text in BLIND_SPOTS.items() if f not in have]
+
+
 # --------------------------------------------------------------------- person
 
 
@@ -128,6 +157,19 @@ def _person_of_obs(o: Observation) -> dict[str, float]:
     )
 
 
+def row_weights(resp: pl.DataFrame, ids: np.ndarray) -> np.ndarray | None:
+    """Survey weight of each row's respondent, scaled to average 1 over the respondents.
+    ``None`` if the survey has none."""
+    if "weight" not in resp.columns or resp["weight"].null_count() == resp.height:
+        return None
+    if resp["weight"].null_count():
+        raise ValueError("respondents: 'weight' is missing for some rows; give all or none")
+    w = resp["weight"].to_numpy().astype(float)
+    order = np.argsort(resp["id"].to_numpy())
+    pos = np.searchsorted(resp["id"].to_numpy()[order], ids)
+    return np.asarray((w / w.mean())[order][pos])
+
+
 def _people(resp: pl.DataFrame) -> pl.DataFrame:
     return resp.select(
         "id",
@@ -146,7 +188,12 @@ def _people(resp: pl.DataFrame) -> pl.DataFrame:
 
 
 def _mit_row(
-    person: dict[str, float], action: str, neighbors: float, cost_share: float, subsidy: float
+    person: dict[str, float],
+    action: str,
+    neighbors: float,
+    cost_share: float,
+    subsidy: float,
+    premium_saving: float,
 ) -> list[float]:
     return [
         1.0,
@@ -158,7 +205,20 @@ def _mit_row(
         neighbors,
         cost_share,
         cost_share * subsidy,
+        premium_saving,
     ]
+
+
+def usable_mit_features(tables: dict[str, pl.DataFrame]) -> tuple[str, ...]:
+    """The mitigation features this survey has data for: asked, and not always the same."""
+    m = tables["mitigation_actions"]
+    missing = {
+        f
+        for col, feats in OPTIONAL_MIT.items()
+        if col not in m.columns or m[col].null_count() == m.height or m[col].n_unique() < 2
+        for f in feats
+    }
+    return tuple(f for f in MIT_FEATURES if f not in missing)
 
 
 def mitigation_from_survey(
@@ -166,24 +226,31 @@ def mitigation_from_survey(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[str], np.ndarray]:
     """(X, taken, respondent ids, action names, years) from survey tables.
 
-    Needs the optional context columns (neighbors, subsidy, cost); a survey
-    without them cannot train this model.
+    ``X`` has every column of :data:`MIT_FEATURES`; a question the survey did not ask is
+    zero there and must be left out of the fit (:func:`usable_mit_features`). A question
+    answered by only some respondents is refused: zero would be a made-up answer.
     """
     m = tables["mitigation_actions"]
-    for c in ("neighbors_mitigated_pct", "subsidy_pct", "cost_usd"):
-        if c not in m.columns or m[c].null_count():
-            raise ValueError(f"mitigation_actions needs a complete {c!r} column to fit on")
+    for c in OPTIONAL_MIT:
+        if c not in m.columns or m[c].null_count() == m.height:
+            m = m.with_columns(pl.lit(0.0).alias(c))
+        elif m[c].null_count():
+            raise ValueError(
+                f"mitigation_actions: {c!r} is missing in {m[c].null_count()} of {m.height} rows. "
+                "Fill it in (0 where it truly is zero), drop those rows, or drop the column."
+            )
     m = m.join(_people(tables["respondents"]), on="id", how="inner")
     income = np.asarray(income_by_band, dtype=float)[m["income_band"].to_numpy() - 1]
     cs = m["cost_usd"].to_numpy().astype(float) / income
     sub = m["subsidy_pct"].to_numpy().astype(float) / 100.0
     nb = m["neighbors_mitigated_pct"].to_numpy().astype(float) / 100.0
+    ps = m["premium_saving_usd"].to_numpy().astype(float) / income
     acts = m["action"].to_list()
     cols = {c: m[c].to_numpy() for c in ("rp_c", "exp", "renter", "second_home")}
     X = np.empty((m.height, len(MIT_FEATURES)))
     for i, a in enumerate(acts):
         person = {k: float(v[i]) for k, v in cols.items()}
-        X[i] = _mit_row(person, a, nb[i], cs[i], sub[i])
+        X[i] = _mit_row(person, a, nb[i], cs[i], sub[i], ps[i])
     return X, m["taken"].cast(pl.Float64).to_numpy(), m["id"].to_numpy(), acts, m["year"].to_numpy()
 
 
@@ -193,6 +260,9 @@ def mitigation_from_obs(o: Observation, actions: Sequence[Action]) -> np.ndarray
     pol = o.policy
     share = pol.subsidy_share if (pol is not None and pol.subsidy_eligible) else 0.0
     inc = max(o.income, 1.0)
+    # owners only (renters' premiums don't depend on the home), and only while unmitigated
+    saves = o.insured and o.ds_level == 0
+    saving = max(o.premium - o.premium_if_mitigated, 0.0) / inc if saves else 0.0
     rows = []
     for a in actions:
         subsidised = a in SUBSIDISED and share > 0
@@ -205,6 +275,7 @@ def mitigation_from_obs(o: Observation, actions: Sequence[Action]) -> np.ndarray
                 o.share_neighbors_mitigated,
                 gross / inc,
                 share if subsidised else 0.0,
+                saving if a in (Action.DS_BASIC, Action.DS_FULL) else 0.0,
             )
         )
     return np.asarray(rows, dtype=float).reshape(len(rows), len(MIT_FEATURES))

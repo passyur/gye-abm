@@ -32,6 +32,8 @@ make sanity               # policy direction table -> runs/policy_sanity/
 make planted              # M4 acceptance -> runs/planted_error/
 make facts                # stylized facts by backend -> runs/stylized_facts/
 make fit                  # M5: fit MNL + GBT -> models/behavioral/truth_s0
+make fit-premium          # the same, from a survey that also asks about premiums -> models/behavioral/premium_s0
+uv run python fit/example_survey.py surveys/example     # a made-up survey folder; see docs/survey.md
 make recovery             # M5 acceptance -> runs/behavioral_recovery/
 uv run gye-run -o backend.name=behavioral -o backend.behavioral.variant=gbt --out runs
 make llm-demo             # M6: 1-year LLM run (needs `ollama serve`); rerun = cache only
@@ -112,7 +114,7 @@ switches, split sizes, file hashes). The simulation only loads it and refuses a
 model whose files or renderer version don't match. Refitting gives a
 byte-identical `mnl.json` (tested).
 
-- `render/features.py` (`features-v1`): one renderer for survey rows *and*
+- `render/features.py` (`features-v2`): one renderer for survey rows *and*
   `Observation`s, so a feature can't mean different things at fit time and in the
   sim (a test checks both paths give the same vector).
 - **MNL (primary)**: mitigation utilities (pooled logit), an event MNL with
@@ -466,6 +468,33 @@ about 6–7% of answers is still possible, and this is one small model.
 - Policy rankings under an LLM. `configs/grids/llm.yaml` has not been run.
 - Manifests record the commit plus "dirty": M8's code was not committed while the grids ran.
 
+## After M8: premiums in the survey, and real surveys
+
+**The insurance gap is closed, but the M8 results above have not been rerun.** The survey can now
+also ask how a lower premium would change mitigation (`truth.premium_question`). A model fitted
+with that question (`make fit-premium`) responds to the discount; one fitted without it still
+cannot, and its manifest says so (`mitigation_cannot_respond_to`). Change in homes with
+defensible space under the 30% discount (valley town, dry), in percentage points:
+
+| | homeowners | second homes |
+|---|---|---|
+| behavioral MNL, premiums asked | +2.4 (2.0 to 2.7) | +2.2 (1.5 to 2.9) |
+| behavioral GBT, premiums asked | +1.2 (0.9 to 1.5) | +0.6 (−0.1 to 1.3) |
+| behavioral, as in M8 | 0 | 0 |
+| rules (M8 runs) | +5.9 (5.4 to 6.3) | +8.9 (7.6 to 10.2) |
+
+(20 seeds for the behavioral rows, 40 for rules.) The size rests on a placeholder: in the
+synthetic truth, a dollar off the yearly premium counts like five off the price. What this does to
+the policy rankings is unknown until the experiments are rerun under a new plan.
+
+**The default model is still the old one** (`models/behavioral/truth_s0`), because the M8 runs and
+the trained `rl_human` policies belong to it. To study the discount, set
+`-o backend.behavioral.model_dir=models/behavioral/premium_s0`. `rl_human` and plain RL would need
+retraining to follow.
+
+**Real surveys:** [`docs/survey.md`](docs/survey.md) has the file layout, what to ask, and how to
+fit and score. It has only been tried on made-up surveys.
+
 ## Judgment calls to review
 
 The spec says to ask before building on a guess. These are the places I picked a
@@ -648,6 +677,24 @@ Added in M6:
 53. **The LLM is in the probes, not the policy grid.** At about a second per decision on a
     laptop the grid would take weeks; `configs/grids/llm.yaml` and `hpc/` are ready for a GPU node
     but have never run on a cluster.
+
+Added after M8:
+
+54. **The premium question is off by default** (`truth.premium_question`), so every earlier
+    synthetic survey, model and run is unchanged (checked: surveys, refitted MNL coefficients and
+    12 M8 runs come out identical). Its coefficient and discounts draw from their own streams.
+55. **`premium_saving` = 20** per unit of saving/income, five times the cost coefficient: the same
+    five-year horizon the rules use. Placeholder.
+56. **The fitted premium effect comes out about 20% too weak** (mean of 6 seeds). Other effects
+    are 0–13% weak as well: the truth's people differ in ways a pooled logit averages over. Not
+    corrected, since a real survey would have the same problem.
+57. **Models fitted before `features-v2` still load.** v2 only adds a feature, and a model is given
+    just the features it was fitted with.
+58. **A question answered by only some people is refused**, not filled with zeros.
+59. **A real respondent's home is read from the options they were offered**, and each year starts
+    from it. Backends are not scored on a history they made up.
+60. **Survey weights apply to every fit, distance and bootstrap**, scaled to average 1. Standard
+    errors cluster by respondent; strata and sampling stages are not modelled.
 
 ## Observations from the rule baseline
 

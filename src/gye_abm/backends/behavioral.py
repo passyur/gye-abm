@@ -41,8 +41,10 @@ from gye_abm.backends.behavioral_models import BehavioralModels
 from gye_abm.render.features import (
     ALT_INDEX,
     EVENT_ALTS,
+    MIT_FEATURES,
     RENDERER_VERSION,
     availability,
+    blind_spots,
     cues_of,
     event_from_obs,
     mitigation_from_obs,
@@ -86,6 +88,8 @@ class BehavioralBackend(BaseBackend):
         self._state: dict[tuple[int, int, int | None], _EventState] = {}
         self._state_year: int | None = None
         self.name = f"behavioral_{variant}"
+        # the model sees only what its survey asked about
+        self._mit_cols = [MIT_FEATURES.index(f) for f in models.mit.features]
 
     @classmethod
     def from_dir(cls, directory: str | Path, **kw: Any) -> BehavioralBackend:
@@ -98,10 +102,11 @@ class BehavioralBackend(BaseBackend):
             "variant": self.variant,
             "model_dir": self.model_dir,
             "model_version": self.models.version,
-            "renderer_version": RENDERER_VERSION,
+            "renderer_version": self.models.meta.get("renderer_version", RENDERER_VERSION),
+            "mitigation_cannot_respond_to": blind_spots(self.models.mit.features),
             "trained_on": {
                 k: self.models.meta.get(k)
-                for k in ("truth_seed", "facts", "n_respondents", "split", "created")
+                for k in ("source", "truth_seed", "facts", "n_respondents", "split", "created")
             },
             "reevaluate_on_escalation": self.reevaluate,
             "yearly_fallback": self.fallback.info(),
@@ -110,6 +115,7 @@ class BehavioralBackend(BaseBackend):
     # ------------------------------------------------------------- utilities
 
     def _mit_utilities(self, X: np.ndarray) -> np.ndarray:
+        X = X[:, self._mit_cols]
         if self.variant == "gbt":
             assert self.models.gbt is not None
             return self.models.gbt.mit_utilities(X)

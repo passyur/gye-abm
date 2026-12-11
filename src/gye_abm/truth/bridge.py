@@ -7,7 +7,9 @@ year or per probe tick, so LLM backends can batch).
 
 * Mitigation: one decision per respondent-year. As in the simulation a backend
   takes at most one action per year; every available action gets a row with
-  ``taken`` true for the chosen one.
+  ``taken`` true for the chosen one. In a synthetic design homes then change with the
+  backend's own answers. In a real survey each year starts from the respondent's actual
+  situation (``SurveyDesign.asked``), so a backend is never scored on a history it made up.
 * Vignettes: the first decision is the ``choice``. The stated delay is *probed*:
   the same situation is put again tick by tick until the backend evacuates (at
   most ``truth.delay_probe_ticks``). Delay = minutes from the first decision to
@@ -36,10 +38,15 @@ from gye_abm.config import Config, PolicyConfig, SubsidyPolicy
 from gye_abm.policy.actors import Insurer
 from gye_abm.policy.levers import gross_prices, net_prices, policy_context, subsidy_eligible
 from gye_abm.seeding import Seeds, Stream
-from gye_abm.truth.data import Respondent, SurveyData, SurveyDesign
+from gye_abm.truth.data import (
+    SURVEY_RISK,
+    Respondent,
+    SurveyData,
+    SurveyDesign,
+    discount_policy,
+    premium_saving,
+)
 from gye_abm.truth.schema import WARNING_LEVELS
-
-SURVEY_RISK = 0.5  # cell risk assumed when quoting premiums to survey respondents
 
 
 def profile_of(r: Respondent) -> Profile:
@@ -65,9 +72,11 @@ def profile_of(r: Respondent) -> Profile:
     )
 
 
-def _policy(subsidy_pct: float) -> PolicyConfig:
+def _policy(subsidy_pct: float, discount_pct: float = 0.0) -> PolicyConfig:
     return PolicyConfig(
-        name=f"survey_subsidy_{subsidy_pct:g}", subsidy=SubsidyPolicy(share=subsidy_pct / 100)
+        name=f"survey_subsidy_{subsidy_pct:g}",
+        subsidy=SubsidyPolicy(share=subsidy_pct / 100),
+        insurance=discount_policy(discount_pct).insurance,
     )
 
 
@@ -103,22 +112,44 @@ def answer_with_backend(
     }
     ctx = design.mitigation_contexts
     mit_rows: list[dict[str, Any]] = []
-    for year in range(1, cfg.truth.recall_years + 1):
-        batch: list[tuple[int, ActionMask, dict[str, float]]] = []
+    for year in sorted(ctx["year"].unique().to_list()) if ctx.height else ():
+        batch: list[tuple[int, ActionMask, dict[str, Any]]] = []
         obs: list[Observation] = []
         for row in ctx.filter(pl.col("year") == year).iter_rows(named=True):
             rid = row["id"]
             r, st = people[rid], state[rid]
+            seen = None if design.asked is None else design.asked[(rid, year)]
+            if seen is not None:
+                st = state[rid] = {"ds": seen.ds, "hardened": seen.hardened, "go_bag": seen.go_bag}
             mask = build_mask(
                 DecisionKind.MITIGATION,
                 MaskState(
                     r.agent_type, ds_level=st["ds"], hardened=st["hardened"], go_bag=st["go_bag"]
                 ),
             )
+            if seen is not None:
+                mask = ActionMask(
+                    mask.kind,
+                    tuple(
+                        a for a in mask.allowed if a is Action.NO_ACTION or str(a) in seen.quoted
+                    ),
+                )
             if len(mask) == 1:
                 continue
-            pol = _policy(row["subsidy_pct"])
+            disc = row.get("premium_discount_pct")
+            pol = _policy(row["subsidy_pct"], disc or 0.0)
             gross = gross_prices(r.agent_type, st["ds"], r.attrs.property_manager, cfg.costs)
+            if seen is not None:
+                gross.update(seen.column("cost_usd"))  # the survey's own prices, if it gave any
+                savings = seen.column("premium_saving_usd") or None
+            elif disc is None:
+                savings = None
+            else:
+                savings = {
+                    str(a): premium_saving(cfg, r.agent_type, r.insured, st["ds"], str(a), disc)
+                    for a in mask.allowed
+                    if a is not Action.NO_ACTION
+                }
             eligible = subsidy_eligible(r.agent_type, r.attrs.income_band, pol)
             premium = (
                 cfg.insurer.renters_premium
@@ -150,27 +181,31 @@ def answer_with_backend(
                     policy=policy_context(pol, r.agent_type, r.attrs.income_band),
                     prices=net_prices(gross, eligible, pol),
                     premium=premium,
-                    premium_if_mitigated=premium
-                    if r.agent_type == "renter"
-                    else insurer.premium(SURVEY_RISK, max(st["ds"], 1)),
+                    premium_if_mitigated=premium - max((savings or {"": 0.0}).values()),
                 )
             )
-            batch.append((rid, mask, {**row, **gross}))
+            batch.append((rid, mask, {**row, **gross, "savings": savings, "seen": seen}))
         actions = _decide(backend, obs, [b[1] for b in batch], [rngs[b[0]] for b in batch])
         for (rid, mask, info), act in zip(batch, actions, strict=True):
             st = state[rid]
             for a in mask.allowed:
                 if a is Action.NO_ACTION:
                     continue
+                key = {"id": rid, "action": str(a), "taken": a is act, "year": year}
+                if info["seen"] is not None:  # same columns, same values as the survey
+                    mit_rows.append({**key, **info["seen"].quoted[str(a)]})
+                    continue
                 mit_rows.append(
                     {
-                        "id": rid,
-                        "action": str(a),
-                        "taken": a is act,
-                        "year": year,
+                        **key,
                         "neighbors_mitigated_pct": info["neighbors_mitigated_pct"],
                         "subsidy_pct": info["subsidy_pct"],
                         "cost_usd": float(info[str(a)]),
+                        **(
+                            {}
+                            if info["savings"] is None
+                            else {"premium_saving_usd": info["savings"].get(str(a), 0.0)}
+                        ),
                     }
                 )
             if act is Action.DS_FULL:
@@ -183,6 +218,7 @@ def answer_with_backend(
                 st["go_bag"] = True
             elif (
                 act is Action.ASK_LANDLORD
+                and design.asked is None
                 and design.landlord_u[(rid, year)] < cfg.landlords.compliance_p
             ):
                 st["ds"] = max(st["ds"], 1)

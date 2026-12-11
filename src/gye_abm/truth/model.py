@@ -23,7 +23,7 @@ from gye_abm.agents.actions import Action, DecisionKind, MaskState, build_mask
 from gye_abm.config import STYLIZED_FACTS, Config
 from gye_abm.policy.levers import gross_prices
 from gye_abm.seeding import Seeds, Stream
-from gye_abm.truth.data import Respondent, SurveyData, SurveyDesign
+from gye_abm.truth.data import Respondent, SurveyData, SurveyDesign, premium_saving
 from gye_abm.truth.schema import WARNING_LEVELS
 
 FACT_COEFFICIENTS: dict[str, list[tuple[str, str]]] = {
@@ -51,6 +51,9 @@ assert set(FACT_COEFFICIENTS) == set(STYLIZED_FACTS)
 # person-level random slope groups
 SLOPES = ("mit_exp", "mit_social", "mit_cost", "evac_warn", "evac_cue", "evac_social")
 NOT_DRAWN = {"person_sd", "noise_sd"}
+# Added after M8: drawn from its own stream, so every other coefficient of a scenario
+# is what it was before.
+DRAWN_APART = ("mitigation", "premium_saving")
 
 
 @dataclass(frozen=True)
@@ -75,11 +78,17 @@ class TruthModel:
             src: dict[str, float] = getattr(self.t, group)
             drawn = {}
             for k in sorted(src):  # sorted: draw order independent of dict order
+                if (group, k) == DRAWN_APART:
+                    continue
                 mult = (
                     1.0 if k in NOT_DRAWN else abs(1.0 + self.t.scenario_sd * g.standard_normal())
                 )
                 drawn[k] = src[k] * mult
             self.coef[group] = drawn
+        z = self.seeds.rng(Stream.TRUTH_COEF, 1).standard_normal()
+        self.coef["mitigation"]["premium_saving"] = self.t.mitigation["premium_saving"] * abs(
+            1.0 + self.t.scenario_sd * float(z)
+        )
         for fact, state in self.t.facts.items():
             for group, k in FACT_COEFFICIENTS[fact]:
                 if state == "flipped":
@@ -113,6 +122,7 @@ class TruthModel:
         ds_level: int,
         neighbors_pct: float,
         subsidy_pct: float,
+        saving_usd: float = 0.0,
     ) -> tuple[float, float]:
         """Return (utility, gross cost in USD) of taking ``action`` this year."""
         c = self.coef["mitigation"]
@@ -131,6 +141,8 @@ class TruthModel:
             * (c["cost_share"] * cs + c["cost_share_x_subsidy"] * cs * subsidy_pct / 100.0)
             + p.eta_mit
         )
+        if saving_usd:
+            u += p.slope["mit_cost"] * c["premium_saving"] * saving_usd / income
         return u, cost
 
     def _mitigation(self, design: SurveyDesign) -> pl.DataFrame:
@@ -157,8 +169,14 @@ class TruthModel:
                     if act is Action.NO_ACTION:
                         continue
                     a = str(act)
+                    disc = cx.get("premium_discount_pct")
+                    saving = (
+                        0.0
+                        if disc is None
+                        else premium_saving(self.cfg, r.agent_type, r.insured, ds, a, disc)
+                    )
                     u, cost = self.mitigation_utility(
-                        r, p, a, ds, cx["neighbors_mitigated_pct"], cx["subsidy_pct"]
+                        r, p, a, ds, cx["neighbors_mitigated_pct"], cx["subsidy_pct"], saving
                     )
                     taken = bool(g.random() < 1.0 / (1.0 + math.exp(-u)))
                     if taken:
@@ -172,6 +190,7 @@ class TruthModel:
                             "neighbors_mitigated_pct": cx["neighbors_mitigated_pct"],
                             "subsidy_pct": cx["subsidy_pct"],
                             "cost_usd": float(cost),
+                            **({} if disc is None else {"premium_saving_usd": saving}),
                         }
                     )
                 if "ds_full" in taken_now:

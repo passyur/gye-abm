@@ -629,6 +629,8 @@ truth:
   recall_years: 3
   # Evacuation vignettes per respondent.
   n_vignettes: 8
+  # Also ask how a lower insurance premium would change mitigation. Without it a model fitted to the survey cannot respond to the insurance discount.
+  premium_question: false
   # Share of respondents held out.
   test_share: 0.3
   # Stylized-fact switches: on | off | flipped.
@@ -640,7 +642,7 @@ truth:
   # [PLACEHOLDER] SD of person random intercepts (logit).
   person_sd: 0.8
   # [PLACEHOLDER] Mitigation utility coefficients.
-  mitigation: {alpha_ask_landlord: -1.2, alpha_ds_basic: -1.0, alpha_ds_full: -2.0, alpha_go_bag: -0.8, alpha_harden: -2.6, cost_share: -4.0, cost_share_x_subsidy: 4.0, neighbors_mitigated: 1.0, prior_fire_exp: 0.6, renter: -0.7, risk_perception: 0.35, second_home: -0.2}
+  mitigation: {alpha_ask_landlord: -1.2, alpha_ds_basic: -1.0, alpha_ds_full: -2.0, alpha_go_bag: -0.8, alpha_harden: -2.6, cost_share: -4.0, cost_share_x_subsidy: 4.0, neighbors_mitigated: 1.0, premium_saving: 20.0, prior_fire_exp: 0.6, renter: -0.7, risk_perception: 0.35, second_home: -0.2}
   # [PLACEHOLDER] Evacuation choice utility coefficients.
   evacuation: {alpha_defend: -2.5, alpha_evacuate: -1.5, alpha_leave_early: -1.0, alpha_prepare: -0.5, alpha_shelter: -2.5, cue_flames: 1.8, cue_smoke: 0.4, mobility_defend: -1.0, mobility_shelter: 1.5, neighbors_left: 1.2, official_route: 0.8, prior_fire_exp: 0.5, risk_perception: 0.2, tourist: -0.8, tourist_official_route: -1.0, warn_go: 2.5, warn_ready: 0.5, warn_set: 1.2}
   # [PLACEHOLDER] Log stated-delay (minutes) coefficients.
