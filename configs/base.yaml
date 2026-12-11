@@ -10,6 +10,8 @@ time:
 landscape:
   # Landscape template name.
   template: valley_town
+  # Real map to use in place of the template's land (made by fit/prepare_map.py). rows, cols and cell_size_m must match it; the template still picks the population.
+  map_file: null
   # Grid rows.
   rows: 200
   # Grid columns.
@@ -184,6 +186,8 @@ population:
     owner_turnover: 0.04
     # [PLACEHOLDER] Exogenous renter turnover per year.
     renter_turnover: 0.25
+    # [PLACEHOLDER] Share of homes that start with no, basic and full defensible space.
+    initial_ds_p: [1.0, 0.0, 0.0]
     homeowner:
       income_band_p: [0.2, 0.25, 0.25, 0.2, 0.1]
       # Sizes 1..5.
@@ -249,6 +253,8 @@ population:
     owner_turnover: 0.04
     # [PLACEHOLDER] Exogenous renter turnover per year.
     renter_turnover: 0.25
+    # [PLACEHOLDER] Share of homes that start with no, basic and full defensible space.
+    initial_ds_p: [1.0, 0.0, 0.0]
     homeowner:
       income_band_p: [0.2, 0.25, 0.25, 0.2, 0.1]
       # Sizes 1..5.
@@ -314,6 +320,8 @@ population:
     owner_turnover: 0.04
     # [PLACEHOLDER] Exogenous renter turnover per year.
     renter_turnover: 0.25
+    # [PLACEHOLDER] Share of homes that start with no, basic and full defensible space.
+    initial_ds_p: [1.0, 0.0, 0.0]
     homeowner:
       income_band_p: [0.2, 0.25, 0.25, 0.2, 0.1]
       # Sizes 1..5.

@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson clean
 
 install:
 	uv sync
@@ -136,6 +136,23 @@ teton:
 		-o "overrides=[$(QUIET),population.valley_town.tourist_ratio=0.81]"
 	$(TETON) -o name=teton_signups -o "overrides=[$(QUIET),warnings.reach.homeowner=0.27,warnings.reach.renter=0.27,warnings.reach.second_home=0.27]"
 	uv run python analysis/teton.py
+
+# Jackson's real land from the files in cache/downloads (docs/teton_county.md has the links).
+map:
+	uv run python fit/prepare_map.py
+
+# Follow-up: the same policies on that land (analysis/plan_jackson.md). About two hours on 14 cores.
+JACKSON = uv run gye-grid configs/grids/jackson.yaml
+TETON_YAML = configs/communities/teton_county.yaml
+TEN = time.years=10,event.ignitions_per_season=1,$(QUIET)
+jackson:
+	$(JACKSON)
+	$(JACKSON) -o name=jackson_land -o "configs=[$(TETON_YAML)]" \
+		-o "overrides=[$(TEN),landscape.n_residences=1200,landscape.map_file=configs/communities/jackson_map.npz]"
+	$(JACKSON) -o name=jackson_survey -o "overrides=[$(TEN),landscape.map_file=null]"
+	$(JACKSON) -o name=jackson_madeup -o "configs=[$(TETON_YAML)]" \
+		-o "overrides=[$(TEN),landscape.n_residences=1200]"
+	uv run python analysis/jackson.py
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache

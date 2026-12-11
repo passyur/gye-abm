@@ -1,0 +1,25 @@
+# Jackson, Wyoming on its real land. Generated: uv run python analysis/teton_values.py --write
+# Goes on top of teton_county.yaml. Sources and caveats: docs/teton_county.md. Campgrounds, road
+# capacities, bottlenecks and everything else not listed in either file are still placeholders.
+#   uv run gye-run -c configs/communities/teton_county.yaml -c configs/communities/jackson.yaml
+landscape:
+  # terrain, fuels, roads and buildings; fit/prepare_map.py
+  map_file: configs/communities/jackson_map.npz
+  # nearly every 50 m cell with a home; a cell holds one household
+  n_residences: 1200
+population:
+  valley_town:
+    # assessed clear space: under 30 feet, 30-100, over 100 [E, fig. 10]
+    initial_ds_p: [0.604, 0.307, 0.089]
+    homeowner:
+      # have evacuated because of a wildfire [E, fig. 21]
+      prior_fire_exp_p: 0.3
+      # owners' own rating of their property, low to extreme [E, fig. 2]
+      risk_perception_p: [0.13, 0.46, 0.31, 0.09, 0.01]
+      # average move-in year 2001, surveyed 2021 [E]
+      years_in_area_mean: 20.0
+    second_home:
+      # have evacuated because of a wildfire [E, fig. 21]
+      prior_fire_exp_p: 0.3
+      # owners' own rating of their property, low to extreme [E, fig. 2]
+      risk_perception_p: [0.13, 0.46, 0.31, 0.09, 0.01]

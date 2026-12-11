@@ -1,0 +1,65 @@
+setup,backend,policy,effect_pct,ci_lo,ci_hi,rank,baseline_usd
+default,rules,subsidy,-16.6740,-22.1379,-11.3675,3,24968.6841
+default,rules,subsidy_landlords,-17.1576,-22.5679,-11.7538,2,24968.6841
+default,rules,code,-12.7383,-18.0146,-7.7420,7,24968.6841
+default,rules,insurance_discount,-22.3435,-28.3675,-15.8580,1,24968.6841
+default,rules,insurance_discount_6,-6.3900,-10.2118,-3.2745,8,24968.6841
+default,rules,early_warning,-15.6062,-19.4956,-11.8048,5,24968.6841
+default,rules,tourist_alerts,-16.1930,-18.5974,-13.8484,4,24968.6841
+default,rules,landlord_requirement,-14.3696,-19.8004,-9.0251,6,24968.6841
+default,behavioral_mnl,subsidy,-1.5944,-4.2236,0.6407,8,9801.6879
+default,behavioral_mnl,subsidy_landlords,-2.6828,-5.9730,0.1271,6,9801.6879
+default,behavioral_mnl,code,-7.1139,-11.1569,-3.0844,4,9801.6879
+default,behavioral_mnl,insurance_discount,-3.8381,-6.4282,-1.5672,5,9801.6879
+default,behavioral_mnl,insurance_discount_6,-1.6901,-4.1337,-0.1778,7,9801.6879
+default,behavioral_mnl,early_warning,-9.9138,-12.4370,-7.1120,2,9801.6879
+default,behavioral_mnl,tourist_alerts,-18.0365,-21.3718,-14.0241,1,9801.6879
+default,behavioral_mnl,landlord_requirement,-8.3128,-12.3757,-4.4681,3,9801.6879
+"default, Teton's tourists",rules,subsidy,-17.4506,-22.1674,-12.4679,3,20511.7949
+"default, Teton's tourists",rules,subsidy_landlords,-17.8006,-22.5850,-12.7266,2,20511.7949
+"default, Teton's tourists",rules,code,-13.3664,-17.5316,-8.9791,5,20511.7949
+"default, Teton's tourists",rules,insurance_discount,-22.3327,-28.3087,-15.7630,1,20511.7949
+"default, Teton's tourists",rules,insurance_discount_6,-6.4076,-9.1825,-3.6253,8,20511.7949
+"default, Teton's tourists",rules,early_warning,-9.4159,-12.5704,-6.1843,7,20511.7949
+"default, Teton's tourists",rules,tourist_alerts,-9.8892,-12.2297,-7.4738,6,20511.7949
+"default, Teton's tourists",rules,landlord_requirement,-14.5472,-19.1222,-10.1059,4,20511.7949
+"default, Teton's tourists",behavioral_mnl,subsidy,-0.5356,-1.9526,0.9397,8,11524.5235
+"default, Teton's tourists",behavioral_mnl,subsidy_landlords,-1.4782,-3.3373,0.2575,6,11524.5235
+"default, Teton's tourists",behavioral_mnl,code,-7.1023,-10.2001,-3.8233,2,11524.5235
+"default, Teton's tourists",behavioral_mnl,insurance_discount,-3.0762,-4.9364,-1.2705,5,11524.5235
+"default, Teton's tourists",behavioral_mnl,insurance_discount_6,-1.0470,-2.0069,-0.2755,7,11524.5235
+"default, Teton's tourists",behavioral_mnl,early_warning,-4.6185,-6.6001,-2.2196,4,11524.5235
+"default, Teton's tourists",behavioral_mnl,tourist_alerts,-6.6045,-8.7355,-4.2894,3,11524.5235
+"default, Teton's tourists",behavioral_mnl,landlord_requirement,-8.4590,-11.4956,-5.5527,1,11524.5235
+Teton,rules,subsidy,-16.6124,-21.7212,-11.6659,3,23175.3080
+Teton,rules,subsidy_landlords,-17.0515,-22.2549,-12.0540,2,23175.3080
+Teton,rules,code,-14.9397,-20.2439,-9.7889,4,23175.3080
+Teton,rules,insurance_discount,-18.2584,-23.5320,-12.4017,1,23175.3080
+Teton,rules,insurance_discount_6,-7.2191,-12.2598,-3.3793,8,23175.3080
+Teton,rules,early_warning,-13.0508,-17.7664,-8.7250,6,23175.3080
+Teton,rules,tourist_alerts,-12.4657,-15.0266,-9.8912,7,23175.3080
+Teton,rules,landlord_requirement,-13.3061,-17.9839,-8.6096,5,23175.3080
+Teton,behavioral_mnl,subsidy,-2.3932,-4.0569,-0.7922,7,13823.7544
+Teton,behavioral_mnl,subsidy_landlords,-4.6166,-8.2289,-1.6431,4,13823.7544
+Teton,behavioral_mnl,code,-11.5955,-14.7556,-8.2352,2,13823.7544
+Teton,behavioral_mnl,insurance_discount,-3.8351,-5.4268,-2.2616,6,13823.7544
+Teton,behavioral_mnl,insurance_discount_6,-0.9484,-2.3742,-0.0854,8,13823.7544
+Teton,behavioral_mnl,early_warning,-4.4572,-6.4820,-2.3673,5,13823.7544
+Teton,behavioral_mnl,tourist_alerts,-5.1454,-7.6049,-2.9659,3,13823.7544
+Teton,behavioral_mnl,landlord_requirement,-11.7722,-16.3694,-7.6240,1,13823.7544
+"Teton, sign-ups",rules,subsidy,-17.3058,-22.2790,-12.3385,4,24911.2726
+"Teton, sign-ups",rules,subsidy_landlords,-17.9813,-22.9861,-13.0856,2,24911.2726
+"Teton, sign-ups",rules,code,-17.6005,-23.2573,-12.0911,3,24911.2726
+"Teton, sign-ups",rules,insurance_discount,-18.3075,-23.8785,-11.9610,1,24911.2726
+"Teton, sign-ups",rules,insurance_discount_6,-7.6545,-13.0506,-3.5239,8,24911.2726
+"Teton, sign-ups",rules,early_warning,-16.3833,-20.4035,-12.5173,5,24911.2726
+"Teton, sign-ups",rules,tourist_alerts,-14.2712,-16.7710,-11.8032,7,24911.2726
+"Teton, sign-ups",rules,landlord_requirement,-14.6453,-19.5783,-9.6571,6,24911.2726
+"Teton, sign-ups",behavioral_mnl,subsidy,-2.7925,-5.0750,-0.6931,7,14991.5032
+"Teton, sign-ups",behavioral_mnl,subsidy_landlords,-5.0896,-8.9092,-1.8471,5,14991.5032
+"Teton, sign-ups",behavioral_mnl,code,-11.5882,-14.7324,-8.1296,2,14991.5032
+"Teton, sign-ups",behavioral_mnl,insurance_discount,-4.2242,-6.1642,-2.3256,6,14991.5032
+"Teton, sign-ups",behavioral_mnl,insurance_discount_6,-0.9514,-2.4181,-0.0808,8,14991.5032
+"Teton, sign-ups",behavioral_mnl,early_warning,-5.7912,-7.4641,-4.1096,3,14991.5032
+"Teton, sign-ups",behavioral_mnl,tourist_alerts,-5.1815,-7.5337,-3.1704,4,14991.5032
+"Teton, sign-ups",behavioral_mnl,landlord_requirement,-12.0561,-16.9951,-7.4699,1,14991.5032

@@ -32,6 +32,7 @@ LABELS = {
     "subsidy_landlords": "Subsidy + landlords",
     "code": "Defensible-space code",
     "insurance_discount": "Insurance discount",
+    "insurance_discount_6": "Insurance discount, 6%",
     "early_warning": "Earlier warnings",
     "tourist_alerts": "Tourist alerts",
     "landlord_requirement": "Landlord requirement",

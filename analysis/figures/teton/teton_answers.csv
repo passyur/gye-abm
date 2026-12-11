@@ -1,0 +1,61 @@
+question,backend,item,quantity,estimate,lo,hi
+1 order,rules,default vs Teton,Kendall's tau,0.5714,0.0714,0.8571
+1 order,rules,default,tau with itself,0.4871,,
+1 order,behavioral_mnl,default vs Teton,Kendall's tau,0.5000,0.1429,0.7143
+1 order,behavioral_mnl,default,tau with itself,0.7700,,
+2 alerts,rules,default,rank,4.0000,,
+2 alerts,rules,default,"lead, points",-6.1505,-13.1208,0.8118
+2 alerts,behavioral_mnl,default,rank,1.0000,,
+2 alerts,behavioral_mnl,default,"lead, points",8.1227,4.7064,10.4180
+2 alerts,rules,"default, Teton's tourists",rank,6.0000,,
+2 alerts,rules,"default, Teton's tourists","lead, points",-12.4435,-19.2341,-4.6437
+2 alerts,behavioral_mnl,"default, Teton's tourists",rank,3.0000,,
+2 alerts,behavioral_mnl,"default, Teton's tourists","lead, points",-1.8545,-5.3240,0.6207
+2 alerts,rules,Teton,rank,7.0000,,
+2 alerts,rules,Teton,"lead, points",-5.7927,-12.1764,-0.7342
+2 alerts,behavioral_mnl,Teton,rank,3.0000,,
+2 alerts,behavioral_mnl,Teton,"lead, points",-6.6268,-11.3505,-2.8985
+2 alerts,rules,"Teton, sign-ups",rank,7.0000,,
+2 alerts,rules,"Teton, sign-ups","lead, points",-4.0363,-10.7391,-0.6873
+2 alerts,behavioral_mnl,"Teton, sign-ups",rank,4.0000,,
+2 alerts,behavioral_mnl,"Teton, sign-ups","lead, points",-6.8746,-11.7862,-2.9162
+"3 change, points",rules,subsidy,tourists alone,-0.7766,-3.6030,2.5762
+"3 change, points",rules,subsidy,all of Teton,0.0616,-7.1730,7.0076
+"3 change, points",rules,subsidy_landlords,tourists alone,-0.6430,-3.5619,2.7075
+"3 change, points",rules,subsidy_landlords,all of Teton,0.1061,-7.1386,7.2664
+"3 change, points",rules,code,tourists alone,-0.6281,-2.7829,2.0598
+"3 change, points",rules,code,all of Teton,-2.2014,-8.6782,4.2331
+"3 change, points",rules,insurance_discount,tourists alone,0.0109,-2.6710,3.1392
+"3 change, points",rules,insurance_discount,all of Teton,4.0851,-2.8105,10.8229
+"3 change, points",rules,insurance_discount_6,tourists alone,-0.0177,-1.4595,1.8269
+"3 change, points",rules,insurance_discount_6,all of Teton,-0.8291,-6.4147,4.7805
+"3 change, points",rules,early_warning,tourists alone,6.1903,3.5955,9.0845
+"3 change, points",rules,early_warning,all of Teton,2.5554,-2.5916,7.8392
+"3 change, points",rules,tourist_alerts,tourists alone,6.3038,3.9299,8.8938
+"3 change, points",rules,tourist_alerts,all of Teton,3.7273,0.3564,6.8499
+"3 change, points",rules,landlord_requirement,tourists alone,-0.1776,-2.4090,2.5018
+"3 change, points",rules,landlord_requirement,all of Teton,1.0635,-5.2202,7.2404
+"3 change, points",behavioral_mnl,subsidy,tourists alone,1.0587,-0.3614,2.9657
+"3 change, points",behavioral_mnl,subsidy,all of Teton,-0.7988,-3.2010,1.8909
+"3 change, points",behavioral_mnl,subsidy_landlords,tourists alone,1.2046,-0.4472,3.3080
+"3 change, points",behavioral_mnl,subsidy_landlords,all of Teton,-1.9338,-6.2732,2.3537
+"3 change, points",behavioral_mnl,code,tourists alone,0.0115,-1.8765,2.2646
+"3 change, points",behavioral_mnl,code,all of Teton,-4.4817,-8.8849,0.2216
+"3 change, points",behavioral_mnl,insurance_discount,tourists alone,0.7620,-0.7013,2.5341
+"3 change, points",behavioral_mnl,insurance_discount,all of Teton,0.0030,-2.1867,2.5166
+"3 change, points",behavioral_mnl,insurance_discount_6,tourists alone,0.6431,-0.5100,2.3750
+"3 change, points",behavioral_mnl,insurance_discount_6,all of Teton,0.7417,-1.5507,3.5490
+"3 change, points",behavioral_mnl,early_warning,tourists alone,5.2953,3.2340,7.4769
+"3 change, points",behavioral_mnl,early_warning,all of Teton,5.4566,2.6745,7.8587
+"3 change, points",behavioral_mnl,tourist_alerts,tourists alone,11.4320,7.5971,15.1465
+"3 change, points",behavioral_mnl,tourist_alerts,all of Teton,12.8911,8.6411,16.3909
+"3 change, points",behavioral_mnl,landlord_requirement,tourists alone,-0.1463,-1.7847,1.5855
+"3 change, points",behavioral_mnl,landlord_requirement,all of Teton,-3.4594,-9.5558,2.6795
+4 discount minus code,rules,default,points,-9.6052,-13.5070,-5.2543
+4 discount minus code,behavioral_mnl,default,points,3.2757,-0.0839,6.2812
+4 discount minus code,rules,"default, Teton's tourists",points,-8.9663,-12.9117,-4.5037
+4 discount minus code,behavioral_mnl,"default, Teton's tourists",points,4.0261,0.6443,7.1531
+4 discount minus code,rules,Teton,points,-3.3187,-7.9822,1.7046
+4 discount minus code,behavioral_mnl,Teton,points,7.7604,4.7196,11.1210
+4 discount minus code,rules,"Teton, sign-ups",points,-0.7070,-5.8204,4.7776
+4 discount minus code,behavioral_mnl,"Teton, sign-ups",points,7.3640,4.4605,10.4324

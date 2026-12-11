@@ -43,6 +43,11 @@ class _Base(BaseModel):
 
 class LandscapeConfig(_Base):
     template: TemplateName = Field("valley_town", description="Landscape template name.")
+    map_file: str | None = Field(
+        None,
+        description="Real map to use in place of the template's land (made by fit/prepare_map.py). "
+        "rows, cols and cell_size_m must match it; the template still picks the population.",
+    )
     rows: int = Field(200, ge=40, description="Grid rows.")
     cols: int = Field(200, ge=40, description="Grid columns.")
     cell_size_m: float = Field(50.0, gt=0, description=PH + "Cell edge length in metres.")
@@ -253,6 +258,10 @@ class PopulationSpec(_Base):
     )
     owner_turnover: float = Field(0.04, description=PH + "Exogenous owner turnover per year.")
     renter_turnover: float = Field(0.25, description=PH + "Exogenous renter turnover per year.")
+    initial_ds_p: list[float] = Field(
+        default_factory=lambda: [1.0, 0.0, 0.0],
+        description=PH + "Share of homes that start with no, basic and full defensible space.",
+    )
     homeowner: HouseholdDist = Field(default_factory=HouseholdDist)
     renter: HouseholdDist = Field(
         default_factory=lambda: HouseholdDist(
@@ -280,6 +289,9 @@ class PopulationSpec(_Base):
         s = self.owner_share + self.renter_share + self.second_home_share
         if abs(s - 1.0) > 1e-6:
             raise ValueError(f"tenure shares must sum to 1, got {s}")
+        ds = self.initial_ds_p
+        if len(ds) != 3 or min(ds) < 0 or abs(sum(ds) - 1.0) > 1e-6:
+            raise ValueError(f"initial_ds_p needs three shares that sum to 1, got {ds}")
         return self
 
 

@@ -1,14 +1,17 @@
 """Procedural GYE-flavoured landscapes.
 
 Three templates share one builder: a terrain function, a main road polyline,
-optional side roads, and town blocks. The output is a :class:`Landscape`
-holding raster layers plus a road graph. Same (config, seed) -> same landscape.
+optional side roads, and town blocks. Setting ``landscape.map_file`` uses a real
+place instead (``fit/prepare_map.py`` makes the file). The output is a
+:class:`Landscape` holding raster layers plus a road graph. Same (config, seed)
+-> same landscape.
 """
 
 from __future__ import annotations
 
 import hashlib
 import itertools
+import json
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -258,7 +261,9 @@ TEMPLATES: dict[str, Callable[[LandscapeConfig, np.random.Generator], _Plan]] = 
 
 
 def generate_landscape(cfg: LandscapeConfig, fire: FireConfig, seed: int) -> Landscape:
-    """Build a landscape from ``cfg.template``. Deterministic in (cfg, seed)."""
+    """Build a landscape from ``cfg.template``, or load ``cfg.map_file``. Deterministic."""
+    if cfg.map_file:
+        return _from_map(cfg, fire, seed)
     if cfg.template not in TEMPLATES:
         raise ValueError(f"unknown template {cfg.template!r}; choose from {sorted(TEMPLATES)}")
     rng = np.random.default_rng(np.random.SeedSequence(entropy=seed, spawn_key=(1,)))
@@ -339,16 +344,60 @@ def generate_landscape(cfg: LandscapeConfig, fire: FireConfig, seed: int) -> Lan
     residences = np.vstack([res_town, res_hold])
     used[residences[:, 0], residences[:, 1]] = True
 
+    return _finish(
+        cfg,
+        fire,
+        seed,
+        rng,
+        fuel=fuel,
+        elev=elev,
+        owner=owner,
+        road=road,
+        town=town,
+        residences=residences,
+        private=res_hold,
+        lodging=lodging,
+        used=used,
+        camp_zone=plan.camp_zone,
+        exit_paths=exit_paths,
+        highway_cells=highway_cells,
+    )
+
+
+def _finish(
+    cfg: LandscapeConfig,
+    fire: FireConfig,
+    seed: int,
+    rng: np.random.Generator,
+    *,
+    fuel: np.ndarray,
+    elev: np.ndarray,
+    owner: np.ndarray,
+    road: np.ndarray,
+    town: np.ndarray,
+    residences: np.ndarray,
+    private: np.ndarray,  # residences outside town, whose cells become private land
+    lodging: np.ndarray,
+    used: np.ndarray,
+    camp_zone: np.ndarray,
+    exit_paths: list[list[Cell]],
+    highway_cells: set[Cell],
+) -> Landscape:
+    """What made-up and real land share: campgrounds, moisture, road graph and hazard."""
+    R, C = cfg.rows, cfg.cols
+    rel = (elev - elev.min()) / max(float(np.ptp(elev)), 1e-6)
     struct_rc = np.vstack([residences, lodging]).astype(np.int64)
-    struct_kind = np.array([KIND_RESIDENCE] * len(residences) + [KIND_LODGING] * n_lodge, np.int8)
+    struct_kind = np.array(
+        [KIND_RESIDENCE] * len(residences) + [KIND_LODGING] * len(lodging), np.int8
+    )
     structure_id = np.full((R, C), -1, np.int32)
     structure_id[struct_rc[:, 0], struct_rc[:, 1]] = np.arange(len(struct_rc), dtype=np.int32)
     fuel[struct_rc[:, 0], struct_rc[:, 1]] = FUEL["developed"]
-    if len(res_hold):
-        owner[res_hold[:, 0], res_hold[:, 1]] = OWNER_PRIVATE
+    if len(private):
+        owner[private[:, 0], private[:, 1]] = OWNER_PRIVATE
 
     # campgrounds: 2-3 clusters in forest near a road outside town
-    campsites = _place_campgrounds(cfg, rng, plan.camp_zone & ~town & ~road, road, used)
+    campsites = _place_campgrounds(cfg, rng, camp_zone & ~town & ~road, road, used)
     fuel[road] = FUEL["grass"]  # verges; FireConfig.road_factor damps spread on roads
 
     # ---- moisture: fuel offset plus mild spatial noise (wetter at elevation)
@@ -393,6 +442,72 @@ def generate_landscape(cfg: LandscapeConfig, fire: FireConfig, seed: int) -> Lan
         roads=roads,
         cell_risk=risk,
         dist_to_developed=dist_dev,
+    )
+
+
+def _from_map(cfg: LandscapeConfig, fire: FireConfig, seed: int) -> Landscape:
+    """A real place. Terrain, fuels, roads and building sites come from the file; the seed picks
+    which building sites are used (when there are more than asked for), campgrounds, bottlenecks
+    and the small moisture noise."""
+    assert cfg.map_file is not None
+    rng = np.random.default_rng(np.random.SeedSequence(entropy=seed, spawn_key=(1,)))
+    with np.load(cfg.map_file, allow_pickle=False) as z:
+        m = {k: z[k] for k in z.files}
+    cell = float(json.loads(str(m["meta"]))["cell_m"])
+    if m["fuel"].shape != (cfg.rows, cfg.cols) or cell != cfg.cell_size_m:
+        raise ValueError(
+            f"{cfg.map_file} is {m['fuel'].shape} cells of {cell} m; landscape asks for "
+            f"{(cfg.rows, cfg.cols)} of {cfg.cell_size_m} m"
+        )
+    if cfg.n_exits > len(m["exit_lengths"]):
+        raise ValueError(f"{cfg.map_file} has only {len(m['exit_lengths'])} exits")
+    fuel, elev, town = m["fuel"].copy(), m["elevation"], m["town"]
+    road, highway = m["road"] > 0, m["road"] == 2
+    ends = np.cumsum(m["exit_lengths"])
+    paths = [[(int(r), int(c)) for r, c in p] for p in np.split(m["exit_cells"], ends[:-1])]
+
+    # lodging: the largest buildings are the candidates, those in town by the highway first
+    large = m["large"] > 0
+    by_road = large & town & ndimage.binary_dilation(highway, iterations=3)
+    order = [np.argwhere(q) for q in (by_road, large & town & ~by_road, large & ~town)]
+    sites = np.vstack([q[rng.permutation(len(q))] for q in order])
+    lodging = sites[: cfg.n_lodging]
+    if len(lodging) < cfg.n_lodging:
+        log.warning("only %d of %d lodging sites on the map", len(lodging), cfg.n_lodging)
+    used = np.zeros(fuel.shape, bool)
+    used[lodging[:, 0], lodging[:, 1]] = True
+
+    homes = np.argwhere((m["homes"] > 0) & ~used)
+    if cfg.n_residences < len(homes):
+        w = m["homes"][homes[:, 0], homes[:, 1]].astype(float)
+        pick = rng.choice(len(homes), cfg.n_residences, replace=False, p=w / w.sum())
+        homes = homes[np.sort(pick)]
+    elif cfg.n_residences > len(homes):
+        log.warning("only %d of %d home sites on the map", len(homes), cfg.n_residences)
+    used[homes[:, 0], homes[:, 1]] = True
+
+    # no ownership map: land within 250 m of a home counts as private, the rest as federal
+    near_home = ndimage.binary_dilation(m["homes"] > 0, iterations=5)
+    owner = np.where(near_home, OWNER_PRIVATE, OWNER_FEDERAL).astype(np.int8)
+    owner[town] = OWNER_DEVELOPED
+    forest = np.isin(fuel, [FUEL["lodgepole"], FUEL["mixed_conifer"]])
+    return _finish(
+        cfg,
+        fire,
+        seed,
+        rng,
+        fuel=fuel,
+        elev=elev,
+        owner=owner,
+        road=road,
+        town=town,
+        residences=homes,
+        private=homes[~town[homes[:, 0], homes[:, 1]]],
+        lodging=lodging,
+        used=used,
+        camp_zone=forest & ~near_home,
+        exit_paths=paths[: cfg.n_exits],
+        highway_cells={(int(r), int(c)) for r, c in np.argwhere(highway)},
     )
 
 

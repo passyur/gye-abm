@@ -138,6 +138,9 @@ class GYEModel(mesa.Model):
         tenure = assign_tenure(len(res_ids), self.spec, self.seeds.rng(Stream.POPULATION, 0))
         self.struct_tenure = np.array(["lodging"] * n, dtype=object)
         self.struct_tenure[res_ids] = tenure
+        if self.spec.initial_ds_p[0] < 1.0:
+            ds_rng = self.seeds.rng(Stream.POPULATION, 3)
+            self.struct_ds[res_ids] = ds_rng.choice(3, size=len(res_ids), p=self.spec.initial_ds_p)
         ll_rng = self.seeds.rng(Stream.POPULATION, 1)
         self.struct_landlord = np.where(
             self.struct_tenure == "renter",

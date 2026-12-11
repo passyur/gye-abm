@@ -2,7 +2,8 @@
 # # Where the Teton County values come from
 #
 # Turns published figures into the model's inputs and writes
-# `configs/communities/teton_county.yaml`.
+# `configs/communities/teton_county.yaml` (the people, on made-up land) and
+# `configs/communities/jackson.yaml` (goes on top: Jackson's real land and the local survey).
 # Sources and caveats: `docs/teton_county.md`.
 #
 #     uv run python analysis/teton_values.py            # show the derivations
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 from scipy.stats import norm
 
@@ -28,6 +30,8 @@ from gye_abm.config import Config
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "configs" / "communities" / "teton_county.yaml"
+OUT_JACKSON = OUT.with_name("jackson.yaml")
+MAP = "configs/communities/jackson_map.npz"
 
 # ---- published figures (letters: source list in docs/teton_county.md)
 OWNED, RENTED, SEASONAL_HOMES = 5656, 3875, 2282  # [A] homes, ACS 2017-2021
@@ -43,6 +47,13 @@ ALONE, COUPLE = 0.074, 0.286  # [D] type of group
 CAMPING = 0.149 + 0.129 + 0.051  # [D] car, RV, backpacking
 ALL_LODGING = CAMPING + 0.385 + 0.164 + 0.079 + 0.027 + 0.105  # [D] people could tick several
 OWN_RISK_HIGH = 0.41  # [E] residents rating their own risk high, very high or extreme
+
+# ---- [E] again, from the full report: figures the abstract does not give
+OWN_RISK = [0.13, 0.46, 0.31, 0.09, 0.01]  # fig. 2: low, moderate, high, very high, extreme
+CLEAR_FEET = [0.30, 0.31, 0.31, 0.09]  # fig. 10, assessed: under 5, 5-29, 30-100, over 100 feet
+EVACUATED = 0.30  # fig. 21: have evacuated because of a wildfire
+MOVED_IN, SURVEYED = 2001, 2021  # average move-in year; answers in by July 2021
+SPARE_SITES = 64  # home cells left empty, so that lodging can take a shared cell and seeds differ
 
 
 @dataclass(frozen=True)
@@ -122,6 +133,38 @@ def values() -> list[Value]:
     ]
 
 
+def jackson_values() -> list[Value]:
+    """Added on top of :func:`values`: the real map, and what only the full survey report has."""
+    with np.load(ROOT / MAP, allow_pickle=False) as z:
+        sites = int((z["homes"] > 0).sum())
+    pop = "population.valley_town"
+    own = "owners' own rating of their property, low to extreme [E, fig. 2]"
+    past = "have evacuated because of a wildfire [E, fig. 21]"
+    clear = [CLEAR_FEET[0] + CLEAR_FEET[1], CLEAR_FEET[2], CLEAR_FEET[3]]
+    return [
+        Value("landscape.map_file", MAP, "terrain, fuels, roads and buildings; fit/prepare_map.py"),
+        Value(
+            "landscape.n_residences",
+            sites - SPARE_SITES,
+            "nearly every 50 m cell with a home; a cell holds one household",
+        ),
+        Value(
+            f"{pop}.initial_ds_p",
+            _shares(clear),
+            "assessed clear space: under 30 feet, 30-100, over 100 [E, fig. 10]",
+        ),
+        Value(f"{pop}.homeowner.prior_fire_exp_p", EVACUATED, past),
+        Value(f"{pop}.homeowner.risk_perception_p", OWN_RISK, own),
+        Value(
+            f"{pop}.homeowner.years_in_area_mean",
+            float(SURVEYED - MOVED_IN),
+            "average move-in year 2001, surveyed 2021 [E]",
+        ),
+        Value(f"{pop}.second_home.prior_fire_exp_p", EVACUATED, past),
+        Value(f"{pop}.second_home.risk_perception_p", OWN_RISK, own),
+    ]
+
+
 HEADER = """\
 # Teton County, Wyoming (Jackson). Generated: uv run python analysis/teton_values.py --write
 # Values from published figures; everything not listed here is still the placeholder in base.yaml.
@@ -129,10 +172,16 @@ HEADER = """\
 # town with Teton County's people in it, not a map of Jackson.
 #   uv run gye-run -c configs/communities/teton_county.yaml --out runs
 """
+HEADER_JACKSON = """\
+# Jackson, Wyoming on its real land. Generated: uv run python analysis/teton_values.py --write
+# Goes on top of teton_county.yaml. Sources and caveats: docs/teton_county.md. Campgrounds, road
+# capacities, bottlenecks and everything else not listed in either file are still placeholders.
+#   uv run gye-run -c configs/communities/teton_county.yaml -c configs/communities/jackson.yaml
+"""
 
 
-def to_yaml(vals: list[Value]) -> str:
-    lines = [HEADER.rstrip()]
+def to_yaml(vals: list[Value], header: str = HEADER) -> str:
+    lines = [header.rstrip()]
     open_: list[str] = []
     for v in vals:
         *parents, leaf = v.path.split(".")
@@ -151,14 +200,15 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true")
     base = Config().model_dump(mode="json")
-    for v in values():
+    for v in values() + jackson_values():
         node: Any = base
         for k in v.path.split("."):
             node = node[k]
         print(f"{v.path}\n    {node}  ->  {v.value}\n    {v.how}")
     if ap.parse_args().write:
         OUT.write_text(to_yaml(values()))
-        print(f"wrote {OUT.relative_to(ROOT)}")
+        OUT_JACKSON.write_text(to_yaml(jackson_values(), HEADER_JACKSON))
+        print(f"wrote {OUT.relative_to(ROOT)} and {OUT_JACKSON.name}")
 
 
 if __name__ == "__main__":

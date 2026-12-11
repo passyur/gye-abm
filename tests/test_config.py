@@ -66,11 +66,20 @@ def test_experiment_files_validate() -> None:
 
 def test_teton_county_setup_matches_its_derivation() -> None:
     """Regenerate with `uv run python analysis/teton_values.py --write` if this fails."""
-    from analysis.teton_values import OUT, to_yaml, values
+    from analysis.teton_values import (
+        HEADER_JACKSON,
+        OUT,
+        OUT_JACKSON,
+        jackson_values,
+        to_yaml,
+        values,
+    )
 
     assert OUT.read_text() == to_yaml(values())
-    cfg = load_config([OUT])
-    for v in values():
+    assert OUT_JACKSON.read_text() == to_yaml(jackson_values(), HEADER_JACKSON)
+    on_top = {v.path for v in jackson_values()}
+    cfg = load_config([OUT, OUT_JACKSON])
+    for v in [v for v in values() if v.path not in on_top] + jackson_values():
         node = cfg.model_dump(mode="json")
         for k in v.path.split("."):
             node = node[k]
@@ -78,9 +87,9 @@ def test_teton_county_setup_matches_its_derivation() -> None:
 
 
 def test_teton_county_shares_add_up() -> None:
-    from analysis.teton_values import values
+    from analysis.teton_values import jackson_values, values
 
-    for v in values():
+    for v in values() + jackson_values():
         if v.path.endswith("_p") and isinstance(v.value, list):
             assert sum(v.value) == pytest.approx(1.0), v.path
             assert min(v.value) > 0

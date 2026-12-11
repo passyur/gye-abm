@@ -1,0 +1,32 @@
+# Exploratory: do the policy results change on Jackson's real land?
+# Plan, written before the runs: analysis/plan_jackson.md. Run all four setups with: make jackson
+# This file is the full Jackson setup; the Makefile swaps name, configs and overrides for the others.
+name: jackson
+plan: analysis/plan_jackson.md
+configs: [configs/communities/teton_county.yaml, configs/communities/jackson.yaml]
+overrides:
+  - time.years=10
+  - event.ignitions_per_season=1
+  - output.decision_log=none
+  - output.agent_snapshots=false
+policies:
+  - baseline
+  - subsidy
+  - subsidy_landlords
+  - code
+  - insurance_discount
+  - insurance_discount_6
+  - early_warning
+  - tourist_alerts
+  - landlord_requirement
+templates: [valley_town]
+weather: [dry, extreme]
+seeds: {start: 12001, n: 32}
+backends:
+  rules: {overrides: [backend.name=rules]}
+  behavioral_mnl:
+    overrides:
+      - backend.name=behavioral
+      - backend.behavioral.variant=mnl
+      - backend.behavioral.model_dir=models/behavioral/premium_s0
+tables: [outcomes]
