@@ -1,0 +1,24 @@
+# Fire spread calibrated on nine days of three real fires (analysis/calibrate_fire.py,
+# plan: analysis/plan_fire_calibration.md). Generated; do not edit by hand.
+# p_scale 0.4, wind_c2 0.4, spread_substeps 1. Layer it on top of the base:
+#   -c configs/fire/calibrated.yaml
+fire:
+  fuels:
+    developed:
+      base_p: 0.152
+    grass:
+      base_p: 0.232
+    lodgepole:
+      base_p: 0.18
+    mixed_conifer:
+      base_p: 0.16
+    sagebrush:
+      base_p: 0.2
+  weather_presets:
+    dry:
+      spread_substeps: 1
+    extreme:
+      spread_substeps: 1
+    normal:
+      spread_substeps: 1
+  wind_c2: 0.4

@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal clean
 
 install:
 	uv sync
@@ -153,6 +153,23 @@ jackson:
 	$(JACKSON) -o name=jackson_madeup -o "configs=[$(TETON_YAML)]" \
 		-o "overrides=[$(TEN),landscape.n_residences=1200]"
 	uv run python analysis/jackson.py
+
+# Fire spread against real fires (analysis/plan_fire_calibration.md). Maps from cache/downloads
+# (docs/fire_calibration.md has the links); the calibration takes about five minutes on 14 cores.
+fires:
+	uv run python fit/prepare_fires.py
+calibrate:
+	uv run python analysis/calibrate_fire.py
+
+# The Jackson comparison again with calibrated fire spread: two setups, about an hour on 14 cores.
+CAL = configs/fire/calibrated.yaml
+CALPLAN = -o plan=analysis/plan_fire_calibration.md
+jackson-cal:
+	$(JACKSON) -o name=jackson_cal $(CALPLAN) \
+		-o "configs=[$(TETON_YAML),configs/communities/jackson.yaml,$(CAL)]"
+	$(JACKSON) -o name=jackson_madeup_cal $(CALPLAN) -o "configs=[$(TETON_YAML),$(CAL)]" \
+		-o "overrides=[$(TEN),landscape.n_residences=1200]"
+	uv run python analysis/jackson_calibrated.py
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache
