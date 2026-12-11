@@ -145,12 +145,14 @@ def fig(effects: pl.DataFrame, path: Path) -> None:
         ax.set_xlabel("Residents who hear at least one warning level, %")
         clean(ax)
     axes[0].set_ylabel("Change in social cost, %")
-    axes[1].legend(frameon=False, fontsize=9)
+    h, lab = axes[1].get_legend_handles_labels()
+    f.legend(h, lab, frameon=False, fontsize=9, ncol=3, loc="upper right")
     finish(
         f,
         path,
         "Policy effects as warnings reach more residents",
-        "Dry weather, three towns, 40 seeds; bands are 95% intervals. Synthetic ground truth.",
+        "Dry weather, three towns, 40 seeds; bands are 95% intervals. The level at Gatlinburg was "
+        "added after the others were seen. Synthetic ground truth.",
     )
 
 
