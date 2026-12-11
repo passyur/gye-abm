@@ -24,12 +24,12 @@ from __future__ import annotations
 
 import argparse
 import time
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import polars as pl
 
+from gye_abm.parallel import process_pool
 from gye_abm.rl.policy import FRAMING
 from gye_abm.rl.ppo import load_ppo_config
 
@@ -131,7 +131,7 @@ def main(argv: list[str] | None = None) -> None:
                     }
                 )
 
-    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+    with process_pool(args.jobs) as pool:
         rows = list(pool.map(_run, jobs))
     runs = pl.DataFrame(rows, infer_schema_length=None).sort(
         "eval_seed", "backend", "train_seed", "mode", nulls_last=True

@@ -27,7 +27,6 @@ from __future__ import annotations
 import argparse
 import os
 import re
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import matplotlib
@@ -40,6 +39,7 @@ from matplotlib.ticker import MaxNLocator
 
 from gye_abm.metrics.reward import COMPONENTS
 from gye_abm.metrics.scorecard import ScorecardConfig, _world_cfg, load_scorecard_config
+from gye_abm.parallel import process_pool
 
 ANCHOR = "behavioral_mnl"
 PANELS = (
@@ -113,7 +113,7 @@ def main() -> None:
     # ------------------------------------------------------------- reward
     seeds = range(args.first_seed, args.first_seed + args.seeds)
     jobs = [(lb, sc.backends[lb].overrides, sc, s) for lb in labels for s in seeds]
-    with ProcessPoolExecutor(max_workers=args.jobs) as ex:
+    with process_pool(args.jobs) as ex:
         runs = pl.DataFrame(list(ex.map(_run, jobs, chunksize=4)), infer_schema_length=None)
     mean = runs.group_by("backend").mean().drop("seed")
     r = dict(zip(mean["backend"], mean["reward"], strict=True))

@@ -23,12 +23,11 @@ import argparse
 import hashlib
 import json
 import logging
-import multiprocessing
 import os
 import re
 import time
 from collections.abc import Sequence
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +39,7 @@ from scipy.stats import qmc
 
 from gye_abm.config import TemplateName, WeatherName, load_config
 from gye_abm.manifest import git_commit
+from gye_abm.parallel import process_pool
 
 log = logging.getLogger("gye_abm.grid")
 
@@ -308,7 +308,7 @@ def prepare(g: GridConfig, out: Path, jobs: int | None) -> None:
         for v, ov in variants(g).items()
     ]
     log.info("fitting %d behavioral models", len(todo))
-    with ProcessPoolExecutor(max_workers=jobs) as ex:
+    with process_pool(jobs) as ex:
         list(ex.map(_fit_variant, todo))
 
 
@@ -348,10 +348,9 @@ def run_grid(
     # A fresh pool per batch, not max_tasks_per_child: in Python 3.12 that option can
     # deadlock once every worker has retired (it did, at 14 workers x 500 cells).
     batch = (jobs or os.cpu_count() or 1) * CELLS_PER_WORKER
-    ctx = multiprocessing.get_context("spawn")
     i = 0
     for start in range(0, len(work), batch):
-        with ProcessPoolExecutor(max_workers=jobs, mp_context=ctx) as ex:
+        with process_pool(jobs) as ex:
             futs = [ex.submit(run_cell, w) for w in work[start : start + batch]]
             for f in as_completed(futs):
                 f.result()

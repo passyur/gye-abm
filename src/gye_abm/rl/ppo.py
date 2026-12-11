@@ -19,7 +19,6 @@ import itertools
 import logging
 import time
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, Literal
 
@@ -31,6 +30,7 @@ from torch import nn
 
 from gye_abm.backends.anchor import HumanAnchor
 from gye_abm.config import Config, load_config
+from gye_abm.parallel import process_pool
 from gye_abm.render.rl_features import N_ACTIONS, N_FEATURES
 from gye_abm.rl.policy import HUMAN_FRAMING, TYPES, PolicySet
 from gye_abm.rl.rollout import Samples, rollout_worker
@@ -286,7 +286,7 @@ def train(
         )
         meta["framing"] = HUMAN_FRAMING
         meta["human"] = {**cfg.human.model_dump(mode="json"), "anchor_version": anchor.version}
-    pool = ProcessPoolExecutor(max_workers=cfg.workers) if cfg.workers > 1 else None
+    pool = process_pool(cfg.workers) if cfg.workers > 1 else None
     try:
         for it in range(cfg.iterations):
             t0 = time.perf_counter()

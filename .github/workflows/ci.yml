@@ -5,6 +5,7 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20  # a hang should fail fast, not run for GitHub's 6 hours
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

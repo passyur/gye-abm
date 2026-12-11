@@ -23,7 +23,7 @@ import argparse
 import logging
 import os
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +39,7 @@ from gye_abm.metrics.scorecard import (
     run_cell,
     save_cell,
 )
+from gye_abm.parallel import process_pool
 
 log = logging.getLogger("scorecard")
 
@@ -77,7 +78,7 @@ def main() -> None:
         serial = [c for c in todo if c["family"] == "llm" or c["axis"] == "policy"]
         pooled = [c for c in todo if c not in serial]
         if pooled:
-            with ProcessPoolExecutor(max_workers=args.jobs) as ex:
+            with process_pool(args.jobs) as ex:
                 futs = [ex.submit(_job, c) for c in pooled]
                 for f in as_completed(futs):
                     cell, frames, secs = f.result()

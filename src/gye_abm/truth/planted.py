@@ -16,11 +16,11 @@ flipping one fact should not knock out unrelated ones.
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
 from gye_abm.config import STYLIZED_FACTS, Config
+from gye_abm.parallel import process_pool
 from gye_abm.truth.facts import SuiteResult, run_suite
 from gye_abm.truth.model import generate
 
@@ -59,7 +59,7 @@ def planted_error_check(
     """Run the baseline suite plus one planted error per fact."""
     jobs: list[tuple[Config, str | None, str, int | None]] = [(cfg, None, "on", reps)]
     jobs += [(cfg, f, mode, reps) for f in STYLIZED_FACTS]
-    with ProcessPoolExecutor(max_workers=workers) as ex:
+    with process_pool(workers) as ex:
         results = dict(ex.map(_job, jobs))
     baseline = results.pop(None)
     planted = []

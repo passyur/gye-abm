@@ -8,7 +8,6 @@ backend responding in the wrong direction is flagged before any result is used.
 from __future__ import annotations
 
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -17,6 +16,7 @@ import numpy as np
 
 from gye_abm.config import load_config
 from gye_abm.model import GYEModel
+from gye_abm.parallel import process_pool
 
 CONFIG_DIR = Path(__file__).resolve().parents[3] / "configs"
 
@@ -124,7 +124,7 @@ def run_sanity(
         for p in policies
         for s in seeds
     ]
-    with ProcessPoolExecutor(max_workers=workers) as ex:
+    with process_pool(workers) as ex:
         results = list(ex.map(_run_one, jobs))
     by = {(p, s): summ for p, s, summ in results}
 
