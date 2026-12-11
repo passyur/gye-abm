@@ -33,6 +33,8 @@ COLUMNS = {
     "wasserstein_delay_min": "delay distance (min)",
     "jsd_mitigation_year": "mitigation distance",
     "event_logloss": "event logloss",
+    "insurance_logloss": "insurance logloss",
+    "moving_logloss": "moving logloss",
     "same_event_choice": "same event choice",
     "same_mitigation_answer": "same mitigation",
 }

@@ -1,10 +1,12 @@
 """Use a survey folder instead of the synthetic truth: check it, fit on it, score on it.
 
-A folder holds ``respondents``, ``mitigation_actions`` and ``vignettes`` as CSV or
-Parquet, in the schema of :mod:`gye_abm.truth.schema` (see ``docs/survey.md``).
+A folder holds ``respondents``, ``mitigation_actions`` and ``vignettes`` (and optionally
+``insurance_choices`` and ``moving_choices``) as CSV or Parquet, in the schema of
+:mod:`gye_abm.truth.schema` (see ``docs/survey.md``).
 
 * :func:`read_survey`    load, tidy types, validate; stops on anything unusable
 * :func:`survey_limits`  what this survey cannot teach a model, in plain words
+* :func:`alert_reach`    how many people official warnings reached, as a config setting
 * :func:`fit_on_survey`  fit the behavioral backend on the fit split only
 * :func:`score_on_survey` every backend answers the held-out respondents' own questions
 
@@ -40,10 +42,17 @@ from gye_abm.render.features import (
     row_weights,
     usable_mit_features,
 )
+from gye_abm.render.yearly import (
+    INSURANCE_TABLE,
+    MOVING_TABLE,
+    insurance_from_survey,
+    moving_from_survey,
+)
 from gye_abm.truth.bridge import answer_with_backend
 from gye_abm.truth.data import Asked, Respondent, SurveyData, SurveyDesign, split_ids
 from gye_abm.truth.facts import run_suite
 from gye_abm.truth.schema import (
+    OPTIONAL_TABLES,
     REQUIRED_TABLES,
     TENURE_TO_TYPE,
     TENURES,
@@ -82,7 +91,7 @@ def read_survey(directory: Path) -> SurveyData:
     if not directory.is_dir():
         raise FileNotFoundError(f"no survey folder at {directory}")
     tables = load_survey(directory)
-    tables = {k: tables[k] for k in REQUIRED_TABLES}
+    tables = {k: tables[k] for k in (*REQUIRED_TABLES, *OPTIONAL_TABLES) if k in tables}
     errors = _unusable(tables)
     if errors:
         raise SurveyValidationError("this survey cannot be used:\n  " + "\n  ".join(errors))
@@ -112,6 +121,11 @@ def _unusable(t: dict[str, pl.DataFrame]) -> list[str]:
             )
     if "weight" in resp.columns and 0 < resp["weight"].null_count() < resp.height:
         out.append("respondents: 'weight' is missing for some people; give all or none")
+    for name, col in ((INSURANCE_TABLE, "buy"), (MOVING_TABLE, "move")):
+        if name in t and (n_yes := t[name][col].sum()) in (0, t[name].height):
+            out.append(
+                f"{name}: {col!r} is {'yes' if n_yes else 'no'} in every row, or it is empty"
+            )
     n = 0
     if "stated_delay_min" in v.columns:
         n = v.filter(
@@ -128,8 +142,10 @@ def _unusable(t: dict[str, pl.DataFrame]) -> list[str]:
 # ---------------------------------------------------------------------- limits
 
 
-def survey_limits(data: SurveyData) -> list[str]:
-    """What a model fitted to this survey cannot know. Empty = it covers everything."""
+def survey_limits(data: SurveyData, everyone: SurveyData | None = None) -> list[str]:
+    """What a model fitted to this survey cannot know. Empty = it covers everything.
+    ``everyone``: the whole survey, when ``data`` is only the part fitted to. Alert reach is
+    measured on all of it, because no backend is scored on it."""
     resp, m, v = data.respondents, data.mitigation, data.vignettes
     out = [
         f"No usable question about {x}: mitigation in the simulation will not respond to it."
@@ -169,6 +185,7 @@ def survey_limits(data: SurveyData) -> list[str]:
             )
     if not v.filter(pl.col("choice").is_in(list(WAIT_CHOICES)))["id"].n_unique() >= MIN_GROUP:
         out.append("Few people chose to wait or prepare: how long people wait is mostly noise.")
+    out += _yearly_limits(data, everyone or data)
     if "weight" not in resp.columns or resp["weight"].null_count() == resp.height:
         out.append("No survey weights: results describe the people who answered, as they are.")
     else:
@@ -180,6 +197,66 @@ def survey_limits(data: SurveyData) -> list[str]:
                 f"about {eff:.0f}."
             )
     return out
+
+
+def _yearly_limits(data: SurveyData, everyone: SurveyData) -> list[str]:
+    out = []
+    words = {INSURANCE_TABLE: "buying insurance", MOVING_TABLE: "moving away"}
+    for name, what in words.items():
+        if name not in data.tables:
+            out.append(f"No question about {what}: the rule backend's guess decides it.")
+        elif (n := data.tables[name]["id"].n_unique()) < MIN_GROUP:
+            out.append(f"Only {n} people were asked about {what}: the answer is mostly noise.")
+    ins, mov = data.tables.get(INSURANCE_TABLE), data.tables.get(MOVING_TABLE)
+    if ins is not None and ins["premium_usd"].n_unique() < 2:
+        out.append("Everyone was quoted the same premium: buying will not respond to the price.")
+    if mov is not None:
+        for s, what in (("fire_nearby", "a fire nearby"), ("home_lost", "losing the home")):
+            if not (mov["situation"] == s).any():
+                out.append(f"Nobody was asked about moving after {what}: it will have no effect.")
+    reach = alert_reach(everyone)
+    for t in TENURES:
+        n_t = dict(reach.select("tenure", "n").iter_rows()).get(t, 0)
+        if n_t < MIN_GROUP:
+            out.append(
+                f"Whether warnings reached {TENURE_WORDS[t]}: {n_t or 'no'} answers. "
+                f"warnings.reach.{TENURE_TO_TYPE[t]} stays a placeholder."
+            )
+    return out
+
+
+def alert_reach(data: SurveyData) -> pl.DataFrame:
+    """Share of each group that the last official warning reached, among those who were in a
+    warned area: tenure, n, reach, and a 95% Wilson interval. With weights, the interval
+    uses the effective number of people."""
+    r = data.respondents
+    schema = {"tenure": pl.String, "n": pl.Int64, "reach": pl.Float64, "lo": pl.Float64}
+    if "alert_reached" not in r.columns:
+        return pl.DataFrame(schema={**schema, "hi": pl.Float64})
+    w = row_weights(r, r["id"].to_numpy())
+    r = r.with_columns(pl.Series("sw", np.ones(r.height) if w is None else w))
+    rows = []
+    for t in TENURES:
+        x = r.filter((pl.col("tenure") == t) & pl.col("alert_reached").is_not_null())
+        if not x.height:
+            continue
+        sw = x["sw"].to_numpy()
+        p = float(np.average(x["alert_reached"].to_numpy().astype(float), weights=sw))
+        n, z = float(sw.sum() ** 2 / np.sum(sw * sw)), 1.959964
+        mid = (p + z * z / (2 * n)) / (1 + z * z / n)
+        half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+        rows.append((t, x.height, p, float(mid - half), float(mid + half)))
+    return pl.DataFrame(rows, schema={**schema, "hi": pl.Float64}, orient="row")
+
+
+def reach_overrides(data: SurveyData) -> list[str]:
+    """``alert_reach`` as ``-o`` settings, for the groups with enough answers. Never applied
+    automatically: it describes the place, so it should hold for every backend compared."""
+    return [
+        f"warnings.reach.{TENURE_TO_TYPE[r['tenure']]}={r['reach']:.2f}"
+        for r in alert_reach(data).iter_rows(named=True)
+        if r["n"] >= MIN_GROUP
+    ]
 
 
 def context_mismatches(data: SurveyData) -> list[str]:
@@ -346,7 +423,8 @@ def fit_on_survey(
                 "n_test": len(test_ids),
             },
             "income_by_band": list(cfg.costs.income_by_band),
-            "limits": survey_limits(train),
+            "limits": survey_limits(train, data),
+            "alert_reach": alert_reach(data).to_dicts(),
             "train_data_hash": data_hash(train),
         },
     )
@@ -409,6 +487,36 @@ def _event_logloss(utilities: Callable[[np.ndarray], np.ndarray], people: Survey
     return float(-np.average(logp, weights=row_weights(people.respondents, ids)))
 
 
+def _yes_no_logloss(m: BehavioralModels, train: SurveyData, test: SurveyData, cfg: Config) -> Any:
+    """Held-out surprise for the two optional questions, for the model and for "everyone
+    answers like the average": {metric: (model, average)}."""
+    income = list(cfg.costs.income_by_band)
+    out = {}
+    for name, table, model in (
+        ("insurance_logloss", INSURANCE_TABLE, m.insurance),
+        ("moving_logloss", MOVING_TABLE, m.moving),
+    ):
+        if model is None or not test.tables[table].height:
+            continue
+
+        def ask(d: SurveyData, table: str = table) -> Any:
+            if table == INSURANCE_TABLE:
+                return insurance_from_survey(d.tables, income, keep=True)
+            return moving_from_survey(d.tables, keep=True)
+
+        X, y, ids, names = ask(test)
+        w = row_weights(test.respondents, ids)
+        V = model.utilities(X[:, [names.index(f) for f in model.features]])[:, 1]
+        _, y0, ids0, _ = ask(train)
+        p0 = float(np.average(y0, weights=row_weights(train.respondents, ids0)))
+        base = np.where(y == 1, p0, 1 - p0)
+        out[name] = (
+            float(np.average(np.logaddexp(0.0, np.where(y == 1, -V, V)), weights=w)),
+            float(-np.average(np.log(np.maximum(base, 1e-12)), weights=w)),
+        )
+    return out
+
+
 def _share_utilities(train: SurveyData) -> Callable[[np.ndarray], np.ndarray]:
     """The simplest model: how often each choice was made, whatever the situation."""
     _, y, _, _, ids, _ = event_from_survey(train.tables)
@@ -455,6 +563,7 @@ def score_on_survey(
 
     suite("people", test.tables)
     distances("people", train.tables)
+    yearly_done = False
     add("shares_only", {"event_logloss": _event_logloss(_share_utilities(train), test)})
     for name, be in backends.items():
         if isinstance(be, BehavioralBackend):
@@ -477,6 +586,11 @@ def score_on_survey(
                 else be.models.event.utilities
             )
             add(name, {"event_logloss": _event_logloss(util, test)})
+            yn = _yes_no_logloss(be.models, train, test, cfg)
+            add(name, {k: v for k, (v, _) in yn.items()})
+            if not yearly_done:
+                add("shares_only", {k: v for k, (_, v) in yn.items()})
+                yearly_done = True
     return SurveyScores(
         pl.DataFrame(metrics),
         pl.concat(facts),

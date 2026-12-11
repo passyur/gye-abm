@@ -11,6 +11,9 @@ Three components, each in an MNL form (primary) and a gradient-boosted-tree form
   each respondent was shown); wait-and-see is the reference.
 * **delay**: log stated delay, linear with Gaussian residuals (log-normal delay).
 
+If the survey asked, two more binary logits (no tree form): **insurance** (buy at this
+price?) and **moving** (leave the area because of this?).
+
 Model files are a directory: ``manifest.json`` (renderer version, training data
 summary, file hashes), ``mnl.json`` and ``gbt.pkl``. The simulation only loads
 them; :func:`fit_models` is called from ``fit/fit_behavioral.py``.
@@ -45,6 +48,12 @@ from gye_abm.render.features import (
     renderer_fingerprint,
     row_weights,
     usable_mit_features,
+)
+from gye_abm.render.yearly import (
+    INSURANCE_TABLE,
+    MOVING_TABLE,
+    insurance_from_survey,
+    moving_from_survey,
 )
 
 FORMAT_VERSION = 1
@@ -389,6 +398,8 @@ class BehavioralModels:
     delay: Linear
     gbt: GBT | None
     meta: dict[str, Any] = field(default_factory=dict)
+    insurance: MNL | None = None  # None: the survey did not ask
+    moving: MNL | None = None
 
     @property
     def version(self) -> str:
@@ -401,6 +412,9 @@ class BehavioralModels:
             "event": self.event.to_json(),
             "delay": self.delay.to_json(),
         }
+        for name, m in (("insurance", self.insurance), ("moving", self.moving)):
+            if m is not None:
+                mnl[name] = m.to_json()
         (directory / MNL_FILE).write_text(json.dumps(mnl, indent=1) + "\n")
         files = [MNL_FILE]
         if self.gbt is not None:
@@ -455,7 +469,18 @@ class BehavioralModels:
             Linear.from_json(d["delay"]),
             gbt,
             meta,
+            *(MNL.from_json(d[k]) if k in d else None for k in ("insurance", "moving")),
         )
+
+
+def _fit_yes_no(
+    q: tuple[np.ndarray, np.ndarray, np.ndarray, tuple[str, ...]],
+    resp: pl.DataFrame,
+    alts: tuple[str, str],
+) -> MNL:
+    X, y, ids, features = q
+    ok = np.ones((len(y), 2), dtype=bool)
+    return fit_mnl(X, y, ok, ids, features, alts, w=row_weights(resp, ids))
 
 
 def fit_models(
@@ -503,6 +528,14 @@ def fit_models(
     wd = None if we is None else we[ok]
     delay = fit_linear(Xe[ok], logd[ok], ide[ok], EVENT_FEATURES, cens[ok], wd)
     g = fit_gbt(Xm, ym, Xe, ye, Xe[ok], logd[ok], seed, (wm, we, wd)) if gbt else None
+    resp = tables["respondents"]
+    insurance = moving = None
+    if INSURANCE_TABLE in tables:
+        insurance = _fit_yes_no(
+            insurance_from_survey(tables, income_by_band), resp, ("no_insure", "insure")
+        )
+    if MOVING_TABLE in tables:
+        moving = _fit_yes_no(moving_from_survey(tables), resp, ("stay", "move"))
     info = {
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
         "n_respondents": int(tables["respondents"].height),
@@ -515,4 +548,4 @@ def fit_models(
         "python": platform.python_version(),
         **(meta or {}),
     }
-    return BehavioralModels(mit, event, delay, g, info)
+    return BehavioralModels(mit, event, delay, g, info, insurance, moving)

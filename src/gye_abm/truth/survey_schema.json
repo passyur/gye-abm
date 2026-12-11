@@ -1,6 +1,6 @@
 {
   "title": "GYE wildfire survey schema",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "tables": {
     "respondents": {
       "additionalProperties": false,
@@ -93,6 +93,18 @@
           ],
           "default": null,
           "title": "Weight"
+        },
+        "alert_reached": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alert Reached"
         }
       },
       "required": [
@@ -413,6 +425,74 @@
       ],
       "title": "EventLogRow",
       "type": "object"
+    },
+    "insurance_choices": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "question_id": {
+          "minimum": 0,
+          "title": "Question Id",
+          "type": "integer"
+        },
+        "premium_usd": {
+          "minimum": 0,
+          "title": "Premium Usd",
+          "type": "number"
+        },
+        "buy": {
+          "title": "Buy",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "question_id",
+        "premium_usd",
+        "buy"
+      ],
+      "title": "InsuranceChoiceRow",
+      "type": "object"
+    },
+    "moving_choices": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "question_id": {
+          "minimum": 0,
+          "title": "Question Id",
+          "type": "integer"
+        },
+        "situation": {
+          "enum": [
+            "none",
+            "fire_nearby",
+            "home_lost"
+          ],
+          "title": "Situation",
+          "type": "string"
+        },
+        "move": {
+          "title": "Move",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "question_id",
+        "situation",
+        "move"
+      ],
+      "title": "MovingChoiceRow",
+      "type": "object"
     }
   },
   "keys": {
@@ -434,6 +514,14 @@
       "year",
       "event",
       "tick"
+    ],
+    "insurance_choices": [
+      "id",
+      "question_id"
+    ],
+    "moving_choices": [
+      "id",
+      "question_id"
     ]
   }
 }

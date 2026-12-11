@@ -15,6 +15,7 @@ import numpy as np
 import polars as pl
 
 from gye_abm.config import load_config
+from gye_abm.truth.extras import add_made_up_extras
 from gye_abm.truth.model import generate
 
 
@@ -37,6 +38,7 @@ def main() -> None:
     # made-up weights, only to show the column
     w = np.random.default_rng(args.seed).uniform(0.5, 2.0, data.respondents.height).round(2)
     data.tables["respondents"] = data.respondents.with_columns(pl.Series("weight", w))
+    add_made_up_extras(data, cfg, seed=args.seed)
     args.out.mkdir(parents=True, exist_ok=True)
     for name, df in data.tables.items():
         df.write_csv(args.out / f"{name}.csv")

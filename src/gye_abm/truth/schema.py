@@ -1,11 +1,13 @@
 """Survey data schema: the contract that synthetic *and* future real data must meet.
 
-Four tables (spec section 5):
+Four tables (spec section 5), and two optional ones:
 
 * ``respondents``        one row per person
 * ``mitigation_actions`` person x action x year
 * ``vignettes``          person x evacuation scenario
 * ``event_logs``         agent x time step (simulated runs only)
+* ``insurance_choices``  person x "would you buy it at this price?" (optional)
+* ``moving_choices``     person x "would you move away because of this?" (optional)
 
 Row models are pydantic; ``survey_schema.json`` next to this file is generated from
 them (``make schema``) and a test keeps it in sync. :func:`validate_tables` adds the
@@ -32,7 +34,7 @@ from gye_abm.agents.actions import (
     build_mask,
 )
 
-SCHEMA_VERSION = "1.1.0"
+SCHEMA_VERSION = "1.2.0"
 SCHEMA_PATH = Path(__file__).with_name("survey_schema.json")
 
 Tenure = Literal["own", "rent", "second_home", "visitor"]
@@ -81,6 +83,8 @@ class RespondentRow(_Row):
     familiarity_1to5: int | None = Field(None, ge=1, le=5)
     # survey weight: how many people like this one the respondent stands for (any scale)
     weight: float | None = Field(None, gt=0)
+    # the last official wildfire warning for where they were reached them; empty = never in one
+    alert_reached: bool | None = None
 
 
 class MitigationActionRow(_Row):
@@ -107,6 +111,20 @@ class VignetteRow(_Row):
     delay_censored: bool | None = None
 
 
+class InsuranceChoiceRow(_Row):
+    id: int = Field(ge=0)
+    question_id: int = Field(ge=0)
+    premium_usd: float = Field(ge=0)  # yearly
+    buy: bool
+
+
+class MovingChoiceRow(_Row):
+    id: int = Field(ge=0)
+    question_id: int = Field(ge=0)
+    situation: Literal["none", "fire_nearby", "home_lost"]  # this year
+    move: bool
+
+
 class EventLogRow(_Row):
     run_id: str
     agent_id: int
@@ -130,13 +148,22 @@ TABLES: dict[str, type[_Row]] = {
     "mitigation_actions": MitigationActionRow,
     "vignettes": VignetteRow,
     "event_logs": EventLogRow,
+    "insurance_choices": InsuranceChoiceRow,
+    "moving_choices": MovingChoiceRow,
 }
 REQUIRED_TABLES = ("respondents", "mitigation_actions", "vignettes")
+# optional table -> who it can be asked of (the types that make this choice in the simulation)
+OPTIONAL_TABLES: dict[str, tuple[str, ...]] = {
+    "insurance_choices": ("own", "rent", "second_home"),
+    "moving_choices": ("own", "rent"),
+}
 KEYS = {
     "respondents": ["id"],
     "mitigation_actions": ["id", "action", "year"],
     "vignettes": ["id", "vignette_id"],
     "event_logs": ["run_id", "agent_id", "year", "event", "tick"],
+    "insurance_choices": ["id", "question_id"],
+    "moving_choices": ["id", "question_id"],
 }
 
 
@@ -219,10 +246,19 @@ def validate_tables(tables: dict[str, pl.DataFrame], max_errors: int = 200) -> V
 
     resp = tables["respondents"]
     tenure = dict(zip(resp["id"].to_list(), resp["tenure"].to_list(), strict=True))
-    for name in ("mitigation_actions", "vignettes"):
+    for name in ("mitigation_actions", "vignettes", *(t for t in OPTIONAL_TABLES if t in tables)):
         missing = set(tables[name]["id"].to_list()) - set(tenure)
         if missing:
             rep.errors.append(f"{name}: ids not in respondents: {sorted(missing)[:10]}")
+
+    for name, who in OPTIONAL_TABLES.items():
+        asked = (
+            {tenure[i] for i in tables[name]["id"].unique() if i in tenure}
+            if name in tables
+            else set()
+        )
+        if odd := sorted(asked - set(who)):
+            rep.errors.append(f"{name}: not a question for {odd}")
 
     # every recorded mitigation action must be one this tenure can take at all
     allowed_mit = {

@@ -12,8 +12,9 @@ which is an exact draw from the MNL probabilities); it never takes the argmax.
   wait, defend, shelter) until the delay has elapsed, then leaves by the route
   drawn from the same MNL restricted to the evacuation alternatives. On
   escalation the deadline can only move earlier.
-* **Insurance and tenure**: the survey schema has no data on these, so they are
-  delegated to the rule backend (logged as ``meta.delegate``).
+* **Insurance and tenure**: a binary logit each, if the survey asked (the tables are
+  optional; both variants use the logit). Otherwise the rule backend decides (logged as
+  ``meta.delegate``).
 
 Every call draws a fixed number of random numbers, so an agent's stream never
 depends on which branch it took.
@@ -37,7 +38,7 @@ from gye_abm.agents.actions import (
 )
 from gye_abm.agents.observation import Observation
 from gye_abm.backends.base import BaseBackend, Decision, RngArg
-from gye_abm.backends.behavioral_models import BehavioralModels
+from gye_abm.backends.behavioral_models import MNL, BehavioralModels
 from gye_abm.render.features import (
     ALT_INDEX,
     EVENT_ALTS,
@@ -49,6 +50,7 @@ from gye_abm.render.features import (
     event_from_obs,
     mitigation_from_obs,
 )
+from gye_abm.render.yearly import insurance_from_obs, moving_from_obs
 
 _MIT_ACTIONS = ACTIONS_BY_KIND[DecisionKind.MITIGATION]
 _CUE_LEVEL = {"none": 0, "smoke": 1, "flames": 2}
@@ -110,6 +112,14 @@ class BehavioralBackend(BaseBackend):
             },
             "reevaluate_on_escalation": self.reevaluate,
             "yearly_fallback": self.fallback.info(),
+            "fallback_decides": [
+                str(k)
+                for k, m in (
+                    (DecisionKind.INSURANCE, self.models.insurance),
+                    (DecisionKind.TENURE, self.models.moving),
+                )
+                if m is None
+            ],
         }
 
     # ------------------------------------------------------------- utilities
@@ -151,7 +161,15 @@ class BehavioralBackend(BaseBackend):
         mit = [i for i, o in enumerate(obs) if o.kind is DecisionKind.MITIGATION]
         ev = [i for i, o in enumerate(obs) if o.kind is DecisionKind.EVENT]
         for i, o in enumerate(obs):
-            if o.kind in (DecisionKind.INSURANCE, DecisionKind.TENURE):
+            if o.kind is DecisionKind.INSURANCE and self.models.insurance is not None:
+                m = self.models.insurance
+                x = insurance_from_obs(o, m.features)
+                out[i] = self._yes_no(m, x, Action.INSURE, Action.NO_INSURE, masks[i], rngs[i])
+            elif o.kind is DecisionKind.TENURE and self.models.moving is not None:
+                m = self.models.moving
+                x = moving_from_obs(o, m.features)
+                out[i] = self._yes_no(m, x, Action.MOVE, Action.STAY, masks[i], rngs[i])
+            elif o.kind in (DecisionKind.INSURANCE, DecisionKind.TENURE):
                 d = self.fallback.decide(o, masks[i], rngs[i])
                 out[i] = Decision(
                     d.action, d.probs, None, {**d.meta, "delegate": self.fallback.name}
@@ -181,6 +199,18 @@ class BehavioralBackend(BaseBackend):
                 out[i] = self._event(obs[i], masks[i], U[j], float(mu[j]), sigma, rngs[i])
         assert all(d is not None for d in out)
         return out  # type: ignore[return-value]
+
+    # ----------------------------------------------------- insurance and moving
+
+    @staticmethod
+    def _yes_no(
+        m: MNL, x: np.ndarray, yes: Action, no: Action, mask: ActionMask, rng: np.random.Generator
+    ) -> Decision:
+        u = float(rng.random())
+        if yes not in mask:  # no insurer will renew
+            return Decision(no)
+        p = float(1.0 / (1.0 + np.exp(-m.utilities(x)[0, 1])))
+        return Decision(yes if u < p else no, probs={yes: p, no: 1.0 - p})
 
     # ------------------------------------------------------------ mitigation
 

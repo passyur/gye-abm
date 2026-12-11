@@ -62,6 +62,30 @@ An optional column must be filled in for every row or left out.
 | `choice` | `prepare`, `evacuate_official`, `evacuate_own`, `wait_and_see`, `defend`, `shelter_in_place`, `leave_early` (visitors only) |
 | `stated_delay_min` | if they would wait or prepare: minutes until they would leave |
 
+**Optional: `insurance_choices`**: "would you buy home (or contents) insurance for the coming
+year at this price?" Not for visitors.
+
+| column | values |
+|---|---|
+| `id`, `question_id` | |
+| `premium_usd` | the yearly price quoted |
+| `buy` | yes/no |
+
+**Optional: `moving_choices`**: "would you move away from the area because of this?" Owners and
+renters only.
+
+| column | values |
+|---|---|
+| `id`, `question_id` | |
+| `situation` | `none`, `fire_nearby` (a fire came close this year), `home_lost` (it burned down) |
+| `move` | yes/no |
+
+Say "because of this": the simulation already adds ordinary moves for jobs or family.
+
+**Optional: `alert_reached`** (yes/no, in `respondents`): "The last time officials sent a wildfire
+warning for where you were, did you get it?" Leave it empty for people who were never in a
+warned area.
+
 ## What to ask, and what is lost if you don't
 
 A model cannot respond to something its survey never varied. That is how the first experiments
@@ -73,6 +97,9 @@ A model cannot respond to something its survey never varied. That is how the fir
 | insurance discounts | premium cut (`premium_saving_usd`) |
 | neighbors' influence | `neighbors_mitigated_pct`, `neighbors_left_pct` |
 | warnings | all four warning levels, crossed with cues |
+| going without insurance | `insurance_choices`, with prices from cheap to more than they would pay |
+| moving away | `moving_choices`, all three situations |
+| early warnings and tourist alerts | `alert_reached`, from visitors too |
 | tourists | enough visitors; without them, tourists act like homeowners |
 
 Varying matters as much as asking. If richer people are also the ones quoted bigger savings,
@@ -81,9 +108,13 @@ the model cannot tell the two apart: assign the numbers at random.
 Both commands print what the survey at hand cannot teach the model, and the fitted model's
 `manifest.json` keeps that list.
 
-**Not covered yet.** The schema has no questions about buying insurance, moving away, or how
-people hear an alert. The first two use the rule backend's guesses, and alert reach is a config
-placeholder, whatever the survey says.
+**If you skip the optional ones,** the rule backend's guesses decide who buys insurance and who
+moves, and alert reach stays a placeholder.
+
+**Alert reach is never applied for you.** It describes the place, not one model of its people, so
+`fit_behavioral.py` prints it as `-o warnings.reach...` settings to add to *every* run you compare.
+Groups with fewer than 30 answers are left out. Two cautions: people who never knew they were
+warned will leave the question empty, which makes reach look too high, and memory fades.
 
 ## Reading the score
 
@@ -94,6 +125,8 @@ asked, each year starting from the person's actual home.
   alone leaves between two groups of real people, so they are the practical best.
 - **`event logloss`**: how surprised the model is by held-out choices; lower is better. It
   should beat `shares_only`, which ignores the situation.
+- **`insurance logloss`, `moving logloss`**: the same for those two questions, if asked. Here
+  `shares_only` is the share of people who said yes.
 - **`same …`**: share of single answers equal to the person's own. Never near 100%, because
   people in the same situation differ. Compare rows with each other.
 - **`effects`**: of the effects the held-out people show clearly, how many have the same sign in

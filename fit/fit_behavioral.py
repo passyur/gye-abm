@@ -16,7 +16,7 @@ from pathlib import Path
 
 from gye_abm.backends.fit_truth import fit_on_truth
 from gye_abm.config import load_config
-from gye_abm.survey import fit_on_survey, read_survey
+from gye_abm.survey import fit_on_survey, reach_overrides, read_survey
 
 
 def main() -> None:
@@ -46,6 +46,9 @@ def main() -> None:
         print("What this survey cannot tell the model:")
         for x in models.meta["limits"] or ["(nothing: it covers every question)"]:
             print(f"  - {x}")
+        if reach := reach_overrides(data):
+            print("Warnings reached this share of people. To use it, add to every run you compare:")
+            print("  " + " ".join(f"-o {x}" for x in reach))
 
 
 if __name__ == "__main__":

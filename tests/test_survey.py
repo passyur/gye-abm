@@ -3,24 +3,29 @@
 from __future__ import annotations
 
 import hashlib
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-from gye_abm.agents.actions import Action, DecisionKind
+from gye_abm.agents.actions import Action, ActionMask, DecisionKind
+from gye_abm.agents.observation import MemoryEntry, Observation
 from gye_abm.backends import BehavioralBackend, RuleBackend, make_backend
 from gye_abm.backends.behavioral_models import fit_models
 from gye_abm.config import Config, load_config
 from gye_abm.metrics.recovery import distribution_match
 from gye_abm.model import GYEModel
 from gye_abm.render import features as F
+from gye_abm.render import yearly as Y
 from gye_abm.survey import (
+    alert_reach,
     check_held_out,
     context_mismatches,
     design_from_survey,
     fit_on_survey,
+    reach_overrides,
     read_survey,
     score_on_survey,
     split_survey,
@@ -28,9 +33,10 @@ from gye_abm.survey import (
 )
 from gye_abm.truth.bridge import answer_with_backend
 from gye_abm.truth.data import SurveyData
+from gye_abm.truth.extras import ALERT_REACH, INSURANCE_COEF, MOVING_COEF, add_made_up_extras
 from gye_abm.truth.facts import run_suite
 from gye_abm.truth.model import TruthModel, generate
-from gye_abm.truth.schema import SurveyValidationError
+from gye_abm.truth.schema import TENURE_TO_TYPE, SurveyValidationError, validate_tables
 
 from .conftest import small_config
 
@@ -341,3 +347,136 @@ def test_quotes_the_simulation_cannot_show_are_reported(data: SurveyData) -> Non
     )
     notes = context_mismatches(SurveyData({**data.tables, "mitigation_actions": m}))
     assert any("other than defensible space" in n for n in notes)
+
+
+# --------------------------------------- optional: insurance, moving, alert reach
+
+
+@pytest.fixture(scope="module")
+def extra(cfg: Config) -> SurveyData:
+    d = generate(_cfg(3000))[1]
+    add_made_up_extras(d, cfg)
+    d.validate().raise_if_failed()
+    return d
+
+
+def test_optional_questions_recover_known_effects(cfg: Config, extra: SurveyData) -> None:
+    m = fit_models(extra.tables, cfg.costs.income_by_band, gbt=False)
+    assert m.insurance is not None and m.moving is not None
+    for model, true, alt in (
+        (m.insurance, INSURANCE_COEF, "insure"),
+        (m.moving, MOVING_COEF, "move"),
+    ):
+        assert set(model.features) == set(true)
+        for f, b in true.items():
+            est, se = model.get(alt, f)
+            assert abs(est - b) < 4 * se, (alt, f, est, b, se)
+            assert se < 0.15 * abs(b) + 0.2
+
+
+def test_optional_questions_change_nothing_else(cfg: Config, extra: SurveyData) -> None:
+    core = {
+        k: v for k, v in extra.tables.items() if k not in ("insurance_choices", "moving_choices")
+    }
+    a = fit_models(core, cfg.costs.income_by_band, gbt=False)
+    b = fit_models(extra.tables, cfg.costs.income_by_band, gbt=False)
+    assert a.insurance is None and a.moving is None
+    assert np.array_equal(a.mit.coef, b.mit.coef)
+    assert np.array_equal(a.event.coef, b.event.coef)
+    assert np.array_equal(a.delay.coef, b.delay.coef)
+
+
+def test_survey_rows_and_the_simulation_mean_the_same(cfg: Config, extra: SurveyData) -> None:
+    """Each survey row, acted out as an observation, gives the same features."""
+    sim = GYEModel(small_config())
+    base = sim._obs(next(iter(sim.residents.values())), DecisionKind.INSURANCE)
+    income = cfg.costs.income_by_band
+    people = {r["id"]: r for r in extra.respondents.iter_rows(named=True)}
+
+    def obs(i: int, **kw: object) -> Observation:
+        r = people[i]
+        p = replace(
+            base.profile,
+            agent_type=TENURE_TO_TYPE[r["tenure"]],
+            risk_perception=float(r["risk_perception_1to5"]),
+            prior_fire_exp=r["prior_fire_exp"],
+        )
+        inc = income[r["income_band"] - 1]
+        return replace(base, profile=p, income=inc, insured=r["insured"], **kw)  # type: ignore[arg-type]
+
+    X, _, _, feats = Y.insurance_from_survey(extra.tables, income)
+    t = extra.tables["insurance_choices"]
+    for x, r in zip(X[:300], t.iter_rows(named=True), strict=False):
+        assert np.allclose(Y.insurance_from_obs(obs(r["id"], premium=r["premium_usd"]), feats), x)
+    X, _, _, feats = Y.moving_from_survey(extra.tables)
+    for x, r in zip(X[:300], extra.tables["moving_choices"].iter_rows(named=True), strict=False):
+        lost = r["situation"] == "home_lost"
+        # a home that burned also had a fire nearby; an old fire is not "this year"
+        when = base.year if r["situation"] != "none" else base.year - 1
+        o = obs(r["id"], lost_home_this_year=lost, memory=(MemoryEntry(when, "fire_nearby"),))
+        assert np.allclose(Y.moving_from_obs(o, feats), x)
+
+
+def test_the_model_uses_the_answers_instead_of_the_rules(
+    tmp_path: Path, cfg: Config, extra: SurveyData
+) -> None:
+    full, plain = tmp_path / "full", tmp_path / "plain"
+    fit_on_survey(extra, cfg, gbt=False, out=full)
+    core = SurveyData(
+        {k: extra.tables[k] for k in ("respondents", "mitigation_actions", "vignettes")}
+    )
+    fit_on_survey(core, cfg, gbt=False, out=plain)
+    a = BehavioralBackend.from_dir(full, fallback=RuleBackend(cfg.backend.rules, smoke_radius=10))
+    b = BehavioralBackend.from_dir(plain, fallback=RuleBackend(cfg.backend.rules, smoke_radius=10))
+    assert a.info()["fallback_decides"] == []
+    assert b.info()["fallback_decides"] == ["insurance", "tenure"]
+
+    sim = GYEModel(small_config())
+    o = sim._obs(next(iter(sim.residents.values())), DecisionKind.INSURANCE)
+    both = ActionMask(DecisionKind.INSURANCE, (Action.INSURE, Action.NO_INSURE))
+    only_no = ActionMask(DecisionKind.INSURANCE, (Action.NO_INSURE,))
+    cheap, dear = (
+        [a.decide(replace(o, premium=p), both, np.random.default_rng(i)) for i in range(400)]
+        for p in (200.0, 6000.0)
+    )
+    share = [np.mean([d.action is Action.INSURE for d in ds]) for ds in (cheap, dear)]
+    assert share[0] > share[1] + 0.1
+    assert cheap[0].probs is not None
+    assert abs(share[0] - cheap[0].probs[Action.INSURE]) < 0.08
+    assert "delegate" not in cheap[0].meta
+    # same number of draws whether or not an insurer will renew
+    g1, g2 = np.random.default_rng(1), np.random.default_rng(1)
+    a.decide(o, both, g1)
+    assert a.decide(o, only_no, g2).action is Action.NO_INSURE
+    assert g1.random() == g2.random()
+
+    over = ["backend.name=behavioral", f"backend.behavioral.model_dir={full}", "time.years=2"]
+    GYEModel(small_config(*over)).run()
+    s = score_on_survey(extra, cfg, {"mnl": a}, reps=2)
+    m = {(r["source"], r["metric"]): r["value"] for r in s.metrics.iter_rows(named=True)}
+    for k in ("insurance_logloss", "moving_logloss"):
+        assert m["mnl", k] < m["shares_only", k]
+
+
+def test_alert_reach_is_reported_not_applied(cfg: Config, extra: SurveyData) -> None:
+    r = {x["tenure"]: x for x in alert_reach(extra).iter_rows(named=True)}
+    asked = extra.respondents.filter(pl.col("alert_reached").is_not_null())
+    for t, p in ALERT_REACH.items():
+        assert r[t]["n"] == (asked["tenure"] == t).sum()  # never warned is not "not reached"
+        assert r[t]["lo"] - 0.03 < p < r[t]["hi"] + 0.03
+    ov = reach_overrides(extra)
+    got = load_config(overrides=ov).warnings.reach
+    assert got["tourist"] == pytest.approx(r["visitor"]["reach"], abs=0.006)
+    few = extra.subset(set(extra.respondents["id"].to_list()[:40]))
+    assert reach_overrides(few) == []
+    assert "warnings.reach.tourist stays a placeholder" in " ".join(survey_limits(few))
+    assert load_config().warnings.reach == cfg.warnings.reach
+
+
+def test_optional_tables_are_checked(extra: SurveyData) -> None:
+    visitor = extra.respondents.filter(pl.col("tenure") == "visitor")["id"][0]
+    row = {"id": visitor, "question_id": 0, "situation": "none", "move": False}
+    t = extra.tables | {
+        "moving_choices": pl.concat([extra.tables["moving_choices"], pl.DataFrame([row])])
+    }
+    assert "not a question for ['visitor']" in " ".join(validate_tables(t).errors)
