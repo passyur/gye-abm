@@ -350,7 +350,7 @@ def figure(tests: pl.DataFrame, base: pl.DataFrame, path: Path) -> None:
     styles = (
         ("current", GRAY, 0.24, "Current"),
         ("first calibration", AQUA, 0.0, "First calibration"),
-        ("second calibration", BLUE, -0.24, "Second: speed rises with wind"),
+        ("second calibration", BLUE, -0.24, "Second calibration"),
     )
     for setting, color, dy, name in styles:
         t = tests.filter(pl.col("setting") == setting).sort(["area", "day"])
@@ -363,7 +363,7 @@ def figure(tests: pl.DataFrame, base: pl.DataFrame, path: Path) -> None:
     a.set_xscale("log")
     a.set_yticks(y, labels)
     a.set_xlabel("Modeled growth / observed growth (log scale; shaded: within a factor of 2)")
-    a.set_title("How far, on days each calibration did not see", loc="left", color=INK)
+    a.set_title("How far (second calibration: days it did not see)", loc="left", color=INK)
     a.legend(frameon=False, loc="center left", fontsize=8)
     clean(a, "x")
     bl = base.sort(["area", "day"])
@@ -384,12 +384,13 @@ def figure(tests: pl.DataFrame, base: pl.DataFrame, path: Path) -> None:
     finish(
         f,
         path,
-        "Fire spread with speed that rises with wind, tested on days it was not fitted to",
-        "Fold A fits on Roosevelt and tests on Fish Creek and Pack Trail; fold B the reverse. "
-        "16 runs per day, median and 10th-90th percentile.\nReal fires, land and airport "
-        "weather (GeoMAC/WFIGS, LANDFIRE, USGS, Census, Microsoft, IEM); the model's fire, no "
-        "firefighting.",
-        head=0.32,
+        "Fire spread calibrated again with burn time, dryness and wind-driven speed as options",
+        "Second calibration: fold A fits on Roosevelt and tests on Fish Creek and Pack Trail; "
+        "fold B the reverse. The first calibration's settings\nwere fitted on all nine days, so "
+        "they are not out of sample here. 16 runs per day, median and 10th-90th percentile.\n"
+        "Real fires, land and airport weather (GeoMAC/WFIGS, LANDFIRE, USGS, Census, Microsoft, "
+        "IEM); the model's fire, no firefighting.",
+        head=0.36,
     )
 
 

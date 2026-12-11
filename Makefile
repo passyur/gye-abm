@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal calibrate2 jackson-cal2 clean
 
 install:
 	uv sync
@@ -170,6 +170,19 @@ jackson-cal:
 	$(JACKSON) -o name=jackson_madeup_cal $(CALPLAN) -o "configs=[$(TETON_YAML),$(CAL)]" \
 		-o "overrides=[$(TEN),landscape.n_residences=1200]"
 	uv run python analysis/jackson_calibrated.py
+
+# Second calibration: speed rises with wind, burn duration and moisture of extinction fitted too.
+calibrate2:
+	uv run python analysis/calibrate_fire2.py
+
+CAL2 = configs/fire/calibrated2.yaml
+CAL2PLAN = -o plan=analysis/plan_fire_calibration2.md
+jackson-cal2:
+	$(JACKSON) -o name=jackson_cal2 $(CAL2PLAN) \
+		-o "configs=[$(TETON_YAML),configs/communities/jackson.yaml,$(CAL2)]"
+	$(JACKSON) -o name=jackson_madeup_cal2 $(CAL2PLAN) -o "configs=[$(TETON_YAML),$(CAL2)]" \
+		-o "overrides=[$(TEN),landscape.n_residences=1200]"
+	uv run python analysis/jackson_calibrated.py --second
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache

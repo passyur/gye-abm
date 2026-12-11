@@ -1,0 +1,33 @@
+# Fire spread calibrated again on nine days of three real fires, with speed that rises
+# with wind (analysis/calibrate_fire2.py, plan: analysis/plan_fire_calibration2.md).
+# Generated; do not edit by hand. Preset moisture: quantiles of the hourly moisture.
+# p_scale 0.1, wind_c2 0.4, moisture_extinction 0.3, spread_rate_per_ms 0.0,
+# burn_ticks x4.
+#   -c configs/fire/calibrated2.yaml
+fire:
+  fuels:
+    developed:
+      base_p: 0.038
+      burn_ticks: 12
+    grass:
+      base_p: 0.058
+      burn_ticks: 4
+    lodgepole:
+      base_p: 0.045
+      burn_ticks: 16
+    mixed_conifer:
+      base_p: 0.04
+      burn_ticks: 16
+    sagebrush:
+      base_p: 0.05
+      burn_ticks: 8
+  moisture_extinction: 0.3
+  spread_rate_per_ms: 0.0
+  weather_presets:
+    dry:
+      moisture: 0.0457
+    extreme:
+      moisture: 0.0331
+    normal:
+      moisture: 0.0758
+  wind_c2: 0.4

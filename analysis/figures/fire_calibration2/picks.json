@@ -1,0 +1,60 @@
+{
+  "picks": {
+    "A": [
+      0.15,
+      0.131,
+      0.2,
+      0.15,
+      4
+    ],
+    "B": [
+      0.2,
+      0.131,
+      0.3,
+      0.0,
+      1
+    ],
+    "C": [
+      0.1,
+      0.4,
+      0.3,
+      0.0,
+      4
+    ]
+  },
+  "criteria": {
+    "1 typical day factor by fold": {
+      "A": 6.95,
+      "B": 1.43
+    },
+    "2 Roosevelt 23 Sep ratio, fold B": 0.032,
+    "3 Sorensen: calibrated, direction-blind, by fold": {
+      "A": [
+        0.125,
+        0.164
+      ],
+      "B": [
+        0.154,
+        0.229
+      ]
+    },
+    "4 grid steps between fold picks": {
+      "p_scale": 1,
+      "wind_c2": 0,
+      "extinction": 1,
+      "rate": 1,
+      "burn": 1
+    },
+    "met": {
+      "1": false,
+      "2": false,
+      "3": false,
+      "4": true
+    }
+  },
+  "preset_moisture": {
+    "extreme": 0.0331,
+    "dry": 0.0457,
+    "normal": 0.0758
+  }
+}
