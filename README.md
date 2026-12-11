@@ -54,6 +54,7 @@ make experiments-rerun    # rerun: the three grids of analysis/plan2.md (several
 make figures-rerun        # rerun: every figure and table -> analysis/figures/rerun/
 make reach                # follow-up on warning reach and a realistic discount -> analysis/figures/reach/
 make tourists             # follow-up on tourist numbers and warnings -> analysis/figures/tourists/
+make teton                # the same policies with Teton County's people -> analysis/figures/teton/
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
@@ -61,7 +62,7 @@ uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 
 Config is plain YAML + pydantic. Defaults live in `src/gye_abm/config.py`;
 `configs/base.yaml` is generated from them (`make config`) and a test keeps the two
 in sync. Every `[PLACEHOLDER]` from the spec is a config field whose comment says so
-(126 of them; the PPO settings in `configs/train/ppo_small.yaml` add more). Override anything with `-o dotted.key=value`.
+(129 of them; the PPO settings in `configs/train/ppo_small.yaml` add more). Override anything with `-o dotted.key=value`.
 
 Each run writes `outcomes`, `yearly`, `events`, `agent_events`, `decisions` and
 `agents` (and `regret`, if asked) as Parquet, plus `manifest.json` (resolved config, git commit, package
@@ -577,12 +578,37 @@ written down first in [`analysis/plan_tourists.md`](analysis/plan_tourists.md); 
 - **What alerts can cost ranges from almost nothing to $3,100 per household-year** under behavioral ($400 to
   $8,900 under rules).
 
+### Follow-up: Teton County's people
+
+Teton County, Wyoming (Jackson) is now the reference community. 15 settings come from published figures
+([`docs/teton_county.md`](docs/teton_county.md)); the largest change is 0.81 tourists per resident in
+place of 3. Exploratory, with the questions written down first in
+[`analysis/plan_teton.md`](analysis/plan_teton.md): the small valley town, 48 seeds, 6,912 runs. The land is still made up
+here and the ground truth synthetic.
+
+![Policy effects in the default town and with Teton County's people](analysis/figures/teton/teton.png)
+
+- **Tourist alerts lose first place.** Under behavioral they go from first (8.1 points ahead of the next
+  policy, 4.7 to 10.4) to third (6.6 points behind the best, 2.9 to 11.4); under rules, from fourth to
+  seventh. Their effect under behavioral falls from −18% to −5%.
+- **Fewer tourists explains nearly all of that.** Changing only the number of tourists costs alerts 11.4
+  points under behavioral, against 12.9 for all 15 settings (rules: 6.3 and 3.7). So the number of tourists matters more
+  than the sweep above suggested: alerts stay first with few tourists only if few of them are warned.
+- **The best policy now differs by backend.** Behavioral: the landlord requirement (−11.8%) and the code
+  (−11.6%), too close to separate. Rules: the 30% insurance discount (−18%), as before.
+- **The rest of the order is about as stable as the noise allows.** Default against Teton: tau 0.57 (0.07 to
+  0.86) under rules, where the default agrees with itself at only 0.49; 0.50 (0.14 to 0.71) under
+  behavioral, against 0.77 with itself.
+- **Money against mandates still points opposite ways, but less firmly.** Rules favors the discount over
+  the code and behavioral the reverse in all four setups. With Teton's people the behavioral side is clear (7.8
+  points, 4.7 to 11.1) and the rules side isn't (3.3, −1.7 to 8.0).
+
 ### What this means for real data
 
 - **Ask about money.** Whether subsidies beat mandates turns on how people respond to cost, subsidy and
   premium questions, so those need real answers before anything else.
-- **Find out how many tourists get warnings.** That one number decides whether alerts are the best policy
-  here, and no published figure was found.
+- **Find out how many tourists get warnings.** With the number of tourists, it decides whether alerts are
+  the best policy here. Teton County publishes the second; no figure was found for the first.
 
 [`docs/survey.md`](docs/survey.md) has the file layout, what to ask, and how to fit and score. It has only
 been tried on made-up surveys. Optional questions on buying insurance, moving away and whether alerts
@@ -810,6 +836,18 @@ Added for the rerun:
     was committed, with the same plan hash). The code in between differs only in the RL backends, which
     that grid doesn't use; 17 cells rerun on the current code, two of them from those commits, came out
     identical.
+
+Added for Teton County:
+
+65. **Real values live in separate setups**, not in the defaults, so every earlier result still reproduces. Use
+    `configs/communities/teton_county.yaml`, with `jackson.yaml` on top for the real land.
+66. **Homes can start with defensible space** (`initial_ds_p`). The default is still none for every home; Jackson uses
+    the professional assessment of five forest-edge neighborhoods (60 / 31 / 9% none / basic / full) for
+    the whole town.
+67. **Real land is one household per 50 m cell, never on a road cell.** Jackson's 3,361 home-sized buildings
+    become 1,264 home cells, of which each run uses 1,200.
+68. **LANDFIRE's fuel models are squeezed into six classes**, dense timber with shrubs becoming "lodgepole".
+    The table is in `fit/prepare_map.py`.
 
 ## Observations from the rule baseline
 

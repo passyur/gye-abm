@@ -4,6 +4,9 @@ Written 2026-12-10 to help choose real values. **Nothing here has been adopted:*
 `configs/` is still the placeholder. "Read" means I read the passage in the source itself;
 "summary" means I only saw a search summary or an abstract, so open the source before citing it.
 
+**Update, 2026-12-11.** Teton County was chosen. What it has for these settings is in
+[teton_county.md](teton_county.md), as separate setups; the defaults still haven't changed.
+
 ## The short version
 
 1. **The insurance discount we test (30%) is far above what insurers give.** In California, which
@@ -21,7 +24,7 @@ Written 2026-12-10 to help choose real values. **Nothing here has been adopted:*
 |---|---|---|---|
 | `reward.harm_per_person` | $1M per person caught in place or on the road | US DOT value of a statistical life: $14.2M, 2025 base year [1]. The model counts people *caught*, not killed, so the right number is $14.2M x the chance that being caught is fatal, plus injuries. $1M implies 7%. The sweep's $0.3M–10M spans 2–70% | summary |
 | `warnings.reach` (per warning level, three levels) | homeowners 0.85, renters 0.75, second homes 0.80, tourists 0.40. Share hearing at least one, if all are issued: 99.7%, 98%, 99%, 78% | Gatlinburg 2016 (n = 323): 17.0% recalled an official or mandatory evacuation warning before leaving; 22.6% any warning before the fire reached the county [2]. Marshall 2021 (n = 191, in or next to the warned zones): 65% were notified by officials, 56% told by someone they knew [3] | read |
-| tourists' reach | 0.40 | No figure found. About 14,000 residents and tourists were evacuated from the Gatlinburg area, but the survey went to local addresses. **This one decides a result:** tourist alerts are the best policy where up to 83% hear at least one warning, and not from 88% up (default: 78%; [follow-up](../analysis/plan_tourists.md)) | gap |
+| tourists' reach | 0.40 | No figure found. About 14,000 residents and tourists were evacuated from the Gatlinburg area, but the survey went to local addresses. **This helps decide a result:** in a sweep, tourist alerts were the best policy where up to 83% hear at least one warning, and not from 88% up (default: 78%; [follow-up](../analysis/plan_tourists.md)). With Teton County's smaller number of tourists they are not first at 78% either ([Teton follow-up](../analysis/plan_teton.md)) | gap |
 | `policy.insurance.discount` | 30% | California, weighted by market share: 5.65% for every property-level action (insurers range 4.2–24.5%), about $98 a year; 13.15% with community programs too (9.4–31.5%), about $216. Clearing the first 5 feet alone: 0.84%, $14 [4]. Montana has allowed discounts since 2025 but does not require them [5] | read |
 | `insurer.base_premium` | $1,800 at zero risk | Montana, typical owner, $350,000 replacement value: $2,638 in 2024, up 10% since 2021 [6] | read |
 | share of owners insured | homeowners 80%, second homes 85% | 9% of Montana homeowners had no insurance in 2021 [6] | read |
@@ -39,13 +42,10 @@ Written 2026-12-10 to help choose real values. **Nothing here has been adopted:*
 | **West Yellowstone, MT** | Closest to the model's "gateway town": 1,272 people in 2020, tourism economy, about 42% of homes vacant, many held as second homes [13] | No wildfire survey found. The town is so small that census estimates have large errors |
 | **Gardiner, MT** | Park entrance, 833 people in 2020 [13] | No survey found; very small |
 
-**My suggestion: Teton County**, because it is the only one with survey data. Reports in
-this series normally print every question with its results. I could not open this one: the Forest
-Service sites did not respond. Before
-building on it, check whether it covers renters, part-time owners and insurance, and ask the authors
-whether household-level answers can be shared. Without those, the fitting path in
-[survey.md](survey.md) can't run, though the published percentages could still check the model's
-baseline.
+**Chosen: Teton County**, because it is the only one with survey data. The report has since been read: it
+covers owners in five forest-edge neighborhoods and almost no renters, and gives percentages only. So the
+fitting path in [survey.md](survey.md) still can't run; that needs household-level answers from the
+authors.
 
 ## Still missing
 
