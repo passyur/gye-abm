@@ -1,0 +1,45 @@
+# Teton County, Wyoming (Jackson). Generated: uv run python analysis/teton_values.py --write
+# Values from published figures; everything not listed here is still the placeholder in base.yaml.
+# Letters: sources in docs/teton_county.md. The LAND IS STILL MADE UP: this is a generic valley
+# town with Teton County's people in it, not a map of Jackson.
+#   uv run gye-run -c configs/communities/teton_county.yaml --out runs
+landscape:
+  # closest of the three; not a map of Jackson
+  template: valley_town
+  # north, south, and west over Teton Pass
+  n_exits: 3
+population:
+  valley_town:
+    # owner, renter and seasonal homes; other empty homes left out [A]
+    owner_share: 0.479
+    # owner, renter and seasonal homes; other empty homes left out [A]
+    renter_share: 0.328
+    # owner, renter and seasonal homes; other empty homes left out [A]
+    second_home_share: 0.193
+    # overnight visitors per resident, average summer day 2022 [A]; no day visitors
+    tourist_ratio: 0.81
+    homeowner:
+      # lognormal: median by tenure [B], spread from the county's mean and median [A]
+      income_band_p: [0.135, 0.132, 0.156, 0.178, 0.399]
+      # chance that someone in an average household has trouble walking [C]
+      mobility_limit_p: 0.05
+      # 41% rate their own risk high or worse [E]; shape within each side unchanged
+      risk_perception_p: [0.169, 0.421, 0.221, 0.126, 0.063]
+    renter:
+      # lognormal: median by tenure [B], spread from the county's mean and median [A]
+      income_band_p: [0.275, 0.178, 0.169, 0.154, 0.224]
+      # chance that someone in an average household has trouble walking [C]
+      mobility_limit_p: 0.05
+    renter_extra:
+      # summer seasonal workers against people in rented homes [A]
+      seasonal_p: 0.25
+    second_home:
+      # 41% rate their own risk high or worse [E]; shape within each side unchanged
+      risk_perception_p: [0.169, 0.421, 0.221, 0.126, 0.063]
+    tourist:
+      # gives the surveyed median of 4 nights [D]
+      stay_days_mean: 5.0
+      # alone 7%, couples 29% [D]; 5 means 5 or more
+      group_size_p: [0.074, 0.287, 0.213, 0.284, 0.142]
+      # all but car, RV and backcountry camping [D]
+      lodging_share: 0.7

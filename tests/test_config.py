@@ -62,3 +62,25 @@ def test_policy_files_validate(path) -> None:  # type: ignore[no-untyped-def]
 def test_experiment_files_validate() -> None:
     for p in (CONFIGS / "experiments").glob("*.yaml"):
         load_config([p])
+
+
+def test_teton_county_setup_matches_its_derivation() -> None:
+    """Regenerate with `uv run python analysis/teton_values.py --write` if this fails."""
+    from analysis.teton_values import OUT, to_yaml, values
+
+    assert OUT.read_text() == to_yaml(values())
+    cfg = load_config([OUT])
+    for v in values():
+        node = cfg.model_dump(mode="json")
+        for k in v.path.split("."):
+            node = node[k]
+        assert node == v.value, v.path
+
+
+def test_teton_county_shares_add_up() -> None:
+    from analysis.teton_values import values
+
+    for v in values():
+        if v.path.endswith("_p") and isinstance(v.value, list):
+            assert sum(v.value) == pytest.approx(1.0), v.path
+            assert min(v.value) > 0

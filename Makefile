@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton clean
 
 install:
 	uv sync
@@ -124,6 +124,18 @@ reach:
 tourists:
 	uv run gye-grid configs/grids/tourists.yaml
 	uv run python analysis/tourists.py
+
+# Follow-up: the same policies in a town with Teton County's people (analysis/plan_teton.md).
+TETON = uv run gye-grid configs/grids/teton.yaml
+SMALL = configs/experiments/rl_small.yaml
+QUIET = output.decision_log=none,output.agent_snapshots=false
+teton:
+	$(TETON)
+	$(TETON) -o name=teton_default -o "configs=[$(SMALL)]"
+	$(TETON) -o name=teton_default_tourists -o "configs=[$(SMALL)]" \
+		-o "overrides=[$(QUIET),population.valley_town.tourist_ratio=0.81]"
+	$(TETON) -o name=teton_signups -o "overrides=[$(QUIET),warnings.reach.homeowner=0.27,warnings.reach.renter=0.27,warnings.reach.second_home=0.27]"
+	uv run python analysis/teton.py
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache
