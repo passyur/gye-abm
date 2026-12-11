@@ -27,13 +27,14 @@ firefighting may. Afternoon winds on the Togwotee days were 2-6 m/s, and Pack Tr
 
 **What is calibrated**, on a grid fixed now:
 
-- `p_scale`, multiplying every fuel's `base_p`: 0.2, 0.3, 0.4, 0.6, 0.8, 1.0, 1.5
+- `p_scale`, multiplying every fuel's `base_p`: 0.1, 0.15, 0.2, 0.3, 0.4, 0.6, 1.0
 - `wind_c2`: 0.131, 0.25, 0.4
 - `moisture_extinction`: 0.30 (now), 0.20, 0.15, 0.12
 - `spread_rate_per_ms`: 0 (one step per tick), 0.15, 0.3, 0.5
+- `burn`, multiplying every fuel's `burn_ticks` (how long a cell burns): 1, 4, 16, 48
 
-336 settings, 4 seeds each during the search. `wind_c1` and everything else stay at the base settings.
-A `base_p` above 1 after scaling is capped at 1.
+1,344 settings, 4 seeds each during the search. `wind_c1` and everything else stay at the base
+settings.
 
 **Loss, folds and tests**: as in the first plan. (A) fit on Roosevelt, test on Togwotee; (B) the
 reverse; (C) fit on all nine for the final settings, written to `configs/fire/calibrated2.yaml`. Each
@@ -69,4 +70,11 @@ order of policies against both earlier runs.
 
 ## Deviations
 
-None yet.
+- **Changed before the calibration ran: burn duration added, `p_scale` grid moved down.** The first
+  version of this plan (commit `e93ef26`) did not calibrate burn duration. Before the search, spot
+  checks of a few settings on three days showed the problem. With a lower `moisture_extinction`,
+  fires whose day starts at night (Roosevelt's starts at 04:40) went out before the afternoon,
+  because a cell burns for only 1-4 CA steps (5-20 minutes); real fire edges smoulder overnight.
+  Burning 4-48 times longer kept them alive and let the model produce a big run, but then needed
+  lower spread scales. So `burn` was added and `p_scale` moved from 0.2-1.5 to 0.1-1.0. This was
+  decided from those spot checks, not from the search.
