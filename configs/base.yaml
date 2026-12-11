@@ -107,6 +107,10 @@ fire:
   slope_a: 0.078
   # Moisture at which spread stops.
   moisture_extinction: 0.3
+  # When set, CA iterations per event tick = 1 + this x wind speed (m/s), carried fractionally between ticks, in place of the preset's spread_substeps: top speed rises with wind. None keeps the preset's fixed spread_substeps.
+  spread_rate_per_ms: null
+  # Most CA iterations per event tick when spread_rate_per_ms is set.
+  spread_rate_max: 8.0
   # [PLACEHOLDER] Spread multiplier into a structure cell and buffer by defensible space.
   ds_factor: {basic: 0.55, full: 0.3, none: 1.0}
   # [PLACEHOLDER] Defensible-space buffer radius (cells).

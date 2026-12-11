@@ -127,6 +127,16 @@ class FireConfig(_Base):
     wind_c2: float = Field(0.131, description="Wind direction coefficient (Alexandridis 2008).")
     slope_a: float = Field(0.078, description="Slope coefficient per degree.")
     moisture_extinction: float = Field(0.30, description="Moisture at which spread stops.")
+    spread_rate_per_ms: float | None = Field(
+        None,
+        ge=0,
+        description="When set, CA iterations per event tick = 1 + this x wind speed (m/s), "
+        "carried fractionally between ticks, in place of the preset's spread_substeps: top "
+        "speed rises with wind. None keeps the preset's fixed spread_substeps.",
+    )
+    spread_rate_max: float = Field(
+        8.0, ge=1, description="Most CA iterations per event tick when spread_rate_per_ms is set."
+    )
     ds_factor: dict[str, float] = Field(
         default_factory=lambda: {"none": 1.0, "basic": 0.55, "full": 0.3},
         description=PH + "Spread multiplier into a structure cell and buffer by defensible space.",

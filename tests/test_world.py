@@ -135,3 +135,47 @@ def test_fire_gif_renders(tmp_path: Path) -> None:
     out = write_gif(tmp_path / "fire.gif", land, frames, scale=1)
     assert out.exists() and out.stat().st_size > 1000
     assert len(frames) > 1 and (frames[-1] != 0).sum() > (frames[0] != 0).sum()
+
+
+def _flat_grass(cfg_over: list[str]) -> tuple[CAFireModel, object]:
+    from gye_abm.config import FUEL_NAMES, WeatherPreset
+
+    cfg = load_config(None, cfg_over)
+    fuel = np.full((61, 61), FUEL_NAMES.index("grass"), np.int64)
+    fm = CAFireModel(fuel, np.zeros((61, 61)), 50.0, cfg.fire)
+    w = WeatherPreset(wind_speed_ms=10.0, moisture=0.05, spread_substeps=1, wind_dir_sd_deg=0)
+    return fm, w
+
+
+def test_wind_driven_speed_is_off_by_default_and_rises_with_wind() -> None:
+    fm, w = _flat_grass([])
+    st = fm.new_state(
+        np.array([[30, 30]]), fm.receptivity(np.ones((61, 61))), w, np.random.default_rng(0)
+    )
+    assert [fm.substeps_now(st) for _ in range(4)] == [1, 1, 1, 1]
+    fm, w = _flat_grass(["fire.spread_rate_per_ms=0.25"])
+    st = fm.new_state(
+        np.array([[30, 30]]), fm.receptivity(np.ones((61, 61))), w, np.random.default_rng(0)
+    )
+    # 1 + 0.25 x 10 m/s = 3.5 iterations per tick on average, carried between ticks
+    assert [fm.substeps_now(st) for _ in range(4)] == [3, 4, 3, 4]
+    st.wind_speed = 0.0
+    assert fm.substeps_now(st) == 1
+
+
+def test_wind_driven_speed_burns_further_in_strong_wind() -> None:
+    def area(speed: float) -> int:
+        fm, w = _flat_grass(["fire.spread_rate_per_ms=0.3"])
+        st = fm.new_state(
+            np.array([[30, 30]]),
+            fm.receptivity(np.full((61, 61), 0.5)),
+            w,
+            np.random.default_rng(1),
+            wind_dir_deg=90.0,
+        )
+        st.wind_speed = speed
+        for _ in range(6):
+            fm.step(st)
+        return int((st.status != UNBURNED).sum())
+
+    assert area(1.0) < area(12.0)

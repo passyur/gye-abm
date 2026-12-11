@@ -7,7 +7,8 @@ Per tick, each burning cell tries to ignite each of its 8 neighbours with
 where ``base * f_moisture * f_mitigation * treatment`` is precomputed per cell as
 ``receptivity`` (the world updates it when mitigation or defence changes), and
 wind uses Alexandridis et al. (2008). Burning cells may also throw embers up to
-``ember_k`` cells downwind.
+``ember_k`` cells downwind. A tick runs the weather preset's fixed number of CA
+iterations, or, with ``spread_rate_per_ms`` set, a number that rises with wind.
 
 Every tick draws random fields of a fixed shape regardless of fire state, so the
 fire stream's consumption never depends on agent decisions: two runs whose
@@ -52,6 +53,7 @@ class FireState:
     substeps: int = 1
     tick: int = 0
     substep: int = 0
+    carry: float = 0.0  # fractional CA iterations owed (wind-driven speed)
 
     @property
     def burning(self) -> np.ndarray:
@@ -178,9 +180,20 @@ class CAFireModel:
             out[k] = np.exp(self.cfg.wind_c1 * V) * np.exp(V * self.cfg.wind_c2 * (cos_t - 1.0))
         return out
 
+    def substeps_now(self, state: FireState) -> int:
+        """CA iterations this tick: the preset's fixed number, or, with ``spread_rate_per_ms``
+        set, 1 + rate x wind speed, with the fraction carried to the next tick."""
+        rate = self.cfg.spread_rate_per_ms
+        if rate is None:
+            return state.substeps
+        state.carry += min(1.0 + rate * state.wind_speed, self.cfg.spread_rate_max)
+        n = int(state.carry)
+        state.carry -= n
+        return n
+
     def step(self, state: FireState) -> FireState:
-        """Advance one event tick (``state.substeps`` CA iterations)."""
-        for _ in range(state.substeps):
+        """Advance one event tick (``substeps_now`` CA iterations)."""
+        for _ in range(self.substeps_now(state)):
             self._substep(state)
         state.tick += 1
         return state
