@@ -21,6 +21,7 @@ decision backends. Built to `SPEC.md` (Dec 7, 2026), milestones M0–M8.
 | Fire spread vs a real fire | done | The 2018 Roosevelt Fire's run into Hoback Ranches, plan written before the runs. **The model's fire spreads far too fast and too evenly:** [check](#check-fire-spread-against-the-roosevelt-fire) |
 | Fire calibration | done, partly | Nine days of three real fires, plan written before the runs. Cuts the overshoot from about 50x to 2-3x on typical days, but misses the one big run and places fire no better than a direction-blind guess. With it, fire in the Jackson comparison almost never reaches a home: [calibration](#calibration-fire-spread-fitted-to-three-real-fires). Opt-in: `configs/fire/calibrated.yaml` |
 | Second fire calibration | done, fails 3 of 4 tests | Adds burn time, dryness and wind-driven speed. Still cannot get both the slow days and the big run; no setting in its grid does, and the weather inputs were the same on the big day and the next. Fire in the Jackson comparison still almost never reaches a home: [second calibration](#second-calibration-burn-time-dryness-and-wind-driven-speed). Opt-in: `configs/fire/calibrated2.yaml` |
+| Run-frequency sweep | done, placeholder runs | Opt-in run events (an established fire making a big push) with placeholder settings from one day of the Roosevelt Fire. With runs in up to every dry and extreme fire event, no policy pays for itself in Jackson, and the order of policies holds until runs are in every event: [sweep](#sweep-how-common-must-runs-be-before-policies-pay). Opt-in: `configs/fire/runs_placeholder.yaml` |
 
 The backend-swap identity test already exists (`tests/test_model.py`): (a) rules vs
 random backends share landscape, population, ignitions, wind, presence and tourists;
@@ -65,6 +66,7 @@ uv run python fit/prepare_roosevelt.py && uv run python analysis/roosevelt.py   
 make fires && make calibrate  # fit fire spread to nine days of three real fires (~5 min) -> configs/fire/calibrated.yaml
 make jackson-cal          # the Jackson comparison with calibrated fire (~1 h) -> analysis/figures/jackson_calibrated/
 make calibrate2 && make jackson-cal2  # second calibration (~2 h) and its Jackson rerun (~1 h)
+make run-sweep            # Jackson with run events in 10%, 30% and 100% of fire events (~1.5 h) -> analysis/figures/run_sweep/
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
@@ -808,6 +810,59 @@ frequency and size come from regional fire history. Either way it is a change of
 settings. **Until then, policy rankings from this model should not be read as findings about fire
 risk.**
 
+### Sweep: how common must runs be before policies pay?
+
+As a stopgap until regional fire history can size them (draft plan:
+[`analysis/plan_blowups.md`](analysis/plan_blowups.md)), the model can now turn a fire event into a
+**run**: an established fire, a burned patch with a burning rim, that spreads with its own settings.
+Runs are off by default (`event.run_probability`, empty in the base). The placeholder settings in
+`configs/fire/runs_placeholder.yaml` are the second calibration's best fit to Roosevelt's
+23 September run on its own: 1.08 times the observed area, placement 0.32 against 0.21 for the
+direction-blind guess. That is one day, fitted on itself. How often runs happen is unknown, so this
+sweep varies it: the Jackson comparison with runs in 0%, 10%, 30% and 100% of fire events, 32 seeds,
+1,152 runs per value (plan written before the runs:
+[`analysis/plan_run_sweep.md`](analysis/plan_run_sweep.md)).
+
+The first sweep was discarded. Nearly everyone harmed under runs was caught in the first step,
+standing at the edge of the starting fire when it appeared around them. A real run starts from a fire
+that has burned for hours, so people near it have gone. Run events now clear everyone within six cells
+of the starting fire (`event.run_cleared_cells`) before the run. The plan's Deviations say what was
+looked at.
+
+![Policy effects as runs become more common](analysis/figures/run_sweep/run_sweep.png)
+
+| Runs in this share of fire events | 0 | 10% | 30% | 100% | current fire |
+| --- | --- | --- | --- | --- | --- |
+| Area burned a year (cells) | 25 | 176 | 487 | 1,246 | 1,440 |
+| Homes lost a year, no policy | 0.00 | 0.02 | 0.09 | 0.43 | 1.7 |
+| People harmed in ten years, no policy | 0.0 | 0.6 | 0.9 | 5.6 | 10.6 |
+
+Means of the rules and behavioral (MNL) runs
+([`fire_size.csv`](analysis/figures/run_sweep/fire_size.csv)); intervals are in
+[`answers.csv`](analysis/figures/run_sweep/answers.csv).
+
+- **No policy pays within the sweep.** With runs in every dry and extreme event, no policy's effect
+  on social cost is below zero with an interval that excludes zero, under either backend. Tourist
+  alerts come closest at 10% and 30% (rules: −1.2% and −1.5%, intervals reaching above zero). Most
+  policies cost less as runs become common: under rules, subsidies fall from +76% to +21%.
+- **Runs reach fewer homes than the current fire.** With runs in every event the fire burns nearly
+  as much land a year as the base settings, but loses a quarter of the homes and about half the
+  people. Runs start well away from homes and run across open land; the base fire spreads into town
+  from every side.
+- **The order of policies holds until runs are in every event.** Kendall's tau between 0%, 10% and
+  30% is 1.00 under both backends. From 30% to 100% it drops to 0.71 (rules) and 0.50 (MNL), with
+  wide intervals. Against the current fire's order, tau is 0.50 (rules) and 0.64 (MNL) up to 30%,
+  then 0.36 and 0.14.
+- **The current fire's verdict does not come back.** There, tourist alerts save 11-13% and earlier
+  warnings save 5% under rules. With runs, alerts save 0-1.5% at most and earlier warnings cost
+  more.
+
+**What this means.** Within these placeholder settings, rare runs alone do not make Jackson's
+policies pay. Runs burned about 170 to 1,200 ha each in a spot check, mostly open land, and few homes are near enough. If
+real runs pay for policies here, it is because they are bigger, start closer to town or come with
+spotting into town, none of which this placeholder has. Regional fire history (the blow-up plan)
+would settle the size and frequency; the starting place needs maps of where large fires began.
+
 ### What this means for real data
 
 - **Ask about money.** Whether subsidies beat mandates turns on how people respond to cost, subsidy and
@@ -818,6 +873,8 @@ risk.**
   typical days, but the model cannot tell a quiet day from a blow-up. A second calibration with burn
   time, dryness and wind-driven speed did no better, because the weather inputs were the same on the
   blow-up day and the day after. Blow-ups need their own treatment before fire risk can be ranked.
+  Placeholder runs in up to every dry and extreme fire event did not make any policy pay, so their size
+  and where they start matter as much as how often they happen.
 - **Find out how many tourists get warnings.** With the number of tourists, it decides whether alerts are
   the best policy here. Teton County publishes the second; no figure was found for the first.
 
@@ -1067,6 +1124,13 @@ Added for Teton County:
     calibration (`configs/fire/calibrated2.yaml`) also sets fuel moisture for the weather presets
     from quantiles of the nine days' hourly moisture (extreme 3.3%, dry 4.6%, normal 7.6%), in place
     of the placeholder 7 / 12 / 17%.
+
+71. **Run events are opt-in, with placeholder settings** (`event.run_probability` empty in the base;
+    `configs/fire/runs_placeholder.yaml`). A run starts as a burned patch of radius 13 cells
+    (`event.run_start_radius_cells`, capped two cells short of the nearest homes), so about 130 ha,
+    far smaller than Roosevelt's 3,110 ha that morning. People within 6 more cells
+    (`event.run_cleared_cells`) have left before the run. Runs happen equally often in dry and
+    extreme weather, and the run's spread settings come from one day of one fire.
 
 ## Observations from the rule baseline
 

@@ -1,0 +1,6 @@
+setup,cells_burned_per_year,homes_lost_per_year,runs_losing_a_home,runs,harmed_per_run
+current fire,1439.80,1.73,128,128,10.56
+"runs, q = 0",24.97,0.00,2,128,0.00
+"runs, q = 0.1",175.64,0.02,17,128,0.56
+"runs, q = 0.3",486.83,0.09,61,128,0.89
+"runs, q = 1",1246.21,0.43,110,128,5.62
