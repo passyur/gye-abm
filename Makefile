@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal calibrate2 jackson-cal2 run-sweep fire-history clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal calibrate2 jackson-cal2 run-sweep fire-history fit-runs blowups clean
 
 install:
 	uv sync
@@ -199,6 +199,24 @@ run-sweep:
 			-o "overrides=[$(TEN),event.run_probability.dry=$$p,event.run_probability.extreme=$$p]"; \
 	done
 	uv run python analysis/run_sweep.py
+
+# Rare blow-up fires sized from regional fire history (analysis/plan_blowups.md): the fit, then
+# the Jackson comparison with fitted runs (Jackson and made-up land) and q at half and double.
+FITRUNS = configs/fire/runs_fitted.yaml
+BLOWPLAN = -o plan=analysis/plan_blowups.md
+JACKSON_FIT = $(TETON_YAML),configs/communities/jackson.yaml,$(CAL2),$(FITRUNS)
+fit-runs:
+	uv run python analysis/fit_runs.py
+blowups:
+	$(JACKSON) -o name=jackson_fitruns $(BLOWPLAN) -o "configs=[$(JACKSON_FIT)]"
+	$(JACKSON) -o name=jackson_madeup_fitruns $(BLOWPLAN) \
+		-o "configs=[$(TETON_YAML),$(CAL2),$(FITRUNS)]" \
+		-o "overrides=[$(TEN),landscape.n_residences=1200]"
+	for k in half double; do \
+		$(JACKSON) -o name=jackson_fitruns_$$k $(BLOWPLAN) \
+			-o "configs=[$(JACKSON_FIT),configs/fire/runs_fitted_q_$$k.yaml]"; \
+	done
+	uv run python analysis/blowups.py
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache

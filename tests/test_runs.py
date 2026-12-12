@@ -94,3 +94,47 @@ def test_people_near_the_established_fire_have_left_before_a_run() -> None:
     assert sum(int(e["run_cleared"]) for e in everyone) > sum(int(e["run_cleared"]) for e in runs)
     caught = [k for k in everyone[0] if k.startswith("caught_")]
     assert caught and all(int(e[k]) == 0 for e in everyone for k in caught)
+
+
+def _state(n: int) -> FireState:
+    return FireState(
+        status=np.zeros((n, n), np.int8),
+        burn_left=np.zeros((n, n), np.int16),
+        ignited_at=np.full((n, n), -1, np.int32),
+        receptivity=np.full((n, n), 0.3, np.float32),
+        wind_speed=5.0,
+        wind_dir_deg=0.0,
+        spot_mult=1.0,
+        rng=np.random.default_rng(0),
+    )
+
+
+def test_start_patch_clips_off_the_map_and_keeps_to_allowed_cells() -> None:
+    st = _state(41)
+    cells = start_patch(st, (-5.0, 20.0), 10.0, np.full((41, 41), 3, np.int16))
+    assert 0 < cells < 100  # the part of a 314-cell disk that is on the map
+    assert st.status[0, 20] != UNBURNED and st.status[6, 20] == UNBURNED
+    st = _state(41)
+    allowed = np.zeros((41, 41), bool)
+    allowed[:, :20] = True
+    start_patch(st, (20.0, 20.0), 8.0, np.full((41, 41), 3, np.int16), allowed)
+    assert (st.status[:, 20:] == UNBURNED).all() and st.status[20, 15] != UNBURNED
+    st = _state(41)
+    assert start_patch(st, (-50.0, -50.0), 5.0, np.full((41, 41), 3, np.int16)) == 0
+
+
+def test_drawn_start_sizes_sit_away_from_town() -> None:
+    small = _events("event.run_probability={dry: 1.0}", "event.run_start_ha=[2.0]")
+    big = _events("event.run_probability={dry: 1.0}", "event.run_start_ha=[100.0]")
+    assert all(0 < int(e["run_start_cells"]) <= 9 for e in small)  # about 8 cells of 0.25 ha
+    assert sum(int(e["run_start_cells"]) for e in big) > 10 * sum(
+        int(e["run_start_cells"]) for e in small
+    )
+    m = GYEModel(
+        small_config(*ONE, "event.run_probability={dry: 1.0}", "event.run_start_ha=[100.0]")
+    )
+    ign = m._ignition(0, 0)
+    (r, c) = m._run_centre(ign, 10.0)
+    d = m.land.dist_to_developed
+    assert abs(np.hypot(r - ign[0], c - ign[1]) - 10.0) < 1e-6
+    assert d[round(r), round(c)] > d[ign]  # the fire lies away from town

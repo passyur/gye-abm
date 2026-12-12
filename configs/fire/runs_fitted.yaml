@@ -1,0 +1,39 @@
+# Run events sized from regional fire history (analysis/fit_runs.py, plan:
+# analysis/plan_blowups.md). Generated; do not edit by hand. Layer on the second
+# calibration:  -c configs/fire/calibrated2.yaml -c configs/fire/runs_fitted.yaml
+# q = 0.0146 a fire event (FIRED runs per year / FPA-FOD ignitions per year,
+# 2001-2014), split dry q/2 and extreme 1.5q. Run spread fitted on FIRED's 2001-2014 run
+# days on the Togwotee map; start sizes are quantiles of the fit fires' estimated size
+# before their run.
+event:
+  run_probability:
+    dry: 0.0073
+    extreme: 0.0219
+  run_start_ha:
+  - 1.0
+  - 44.8
+  - 77.4
+  - 97.3
+  - 134.0
+  - 230.2
+  - 294.3
+  - 335.3
+  - 367.3
+  - 458.1
+  - 496.4
+  - 624.3
+  - 832.7
+  - 1133.9
+  - 1426.9
+  - 1486.3
+  - 1604.9
+  - 1939.6
+  - 2498.9
+  - 6353.4
+fire:
+  run:
+    burn_scale: 1
+    moisture_extinction: 0.15
+    p_scale: 2.0
+    spread_rate_per_ms: 0.3
+    wind_c2: 0.25

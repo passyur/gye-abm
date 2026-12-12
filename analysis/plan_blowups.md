@@ -1,8 +1,8 @@
 # Rare blow-up fires, sized from regional fire history
 
-**Status: draft, 2026-12-11.** Written before any fire-history data is downloaded or any run made.
-It becomes the plan of record once the data are approved and in hand, and before any model run.
-After that, changes go under Deviations.
+**Status: plan of record, locked 2026-12-11** with the data in hand and before any model run or
+fit. Written as a draft before the data were downloaded; the changes forced by the data are under
+Deviations, written before fitting.
 
 ## Why
 
@@ -76,7 +76,48 @@ so it is folded into every rate. Twenty-four years of one region; few runs near 
 
 ## Deviations
 
-None yet.
+Written on 11 December 2026 after reading the three files and before any fit or model run. What had
+been looked at by then: the box's FPA-FOD and MTBS summaries in `docs/fire_history.md`, FIRED's size
+quantiles and largest fires, and the summary numbers below. No model output.
+
+1. **FIRED has one row per fire, not one per day.** The file downloaded by hand is the events
+   release that runs to January 2022 (MIT licence), not the daily release that ends in May 2021.
+   Each row gives the fire's area, number of growth days (area over mean daily growth), its biggest
+   single day and that day's date. So:
+   - **Fire-days** are rebuilt per fire as its biggest day plus the other growth days at their mean.
+     The top-5% threshold is taken over these: **558 ha** on the fit fires.
+   - **A fire has a run** if its biggest day passes the threshold, and **run-day growth** is that
+     biggest day. A fire with two run days counts once, so run days are slightly under-counted.
+   - **A0**, the fire's size before its run, is estimated as the growth on other days spread evenly
+     over the fire's days, times the days from ignition to the biggest day. Rough; it is only used
+     to size the starting patch.
+   - **Split:** fit on fires that started 2001-2014, hold out 2015 to January 2022.
+2. **q is a rate, not a product of shares.** FIRED finds about 97 fires a year of 21 ha or more in
+   the box, against 30 a year that reach 25 ha in FPA-FOD. FIRED also catches crop, slash and
+   prescribed burns that FPA-FOD does not list as wildfires. So FIRED fires are not the subset of
+   FPA-FOD ignitions that reach 25 ha, and the planned product of shares (0.056 x 0.080 = 0.0045)
+   would mix the two. q is instead **FIRED run fires per year over FPA-FOD ignitions per year**,
+   2001-2014: 76 / 14 over 5,207 / 14 = **0.0146**. That treats every FIRED run as a wildfire, so
+   it is an upper end; the product of shares is reported as the low end. q at half and double is
+   still run.
+3. **Weather split.** The Jackson runs use dry and extreme weather equally, so q_dry = q / 2 and
+   q_extreme = 1.5 q, keeping the planned 3x ratio and the fitted mean. Normal: 0.
+4. **Where the fit runs.** The model grows each run on the Togwotee map (32 x 30 km of real
+   Bridger-Teton fuels from the second calibration, no town, Roosevelt not on it), from a random
+   burnable point at least 200 cells (10 km) from any edge, for 12 hours (144 ticks) under the
+   extreme preset of `calibrated2.yaml`. A0 is drawn from the fit fires' estimated A0. Grid:
+   p_scale (relative to calibrated2) 1, 2, 3, 5, 10; wind_c2 0.131, 0.25, 0.4; moisture of
+   extinction 0.30, 0.20, 0.15; spread rate 0, 0.15, 0.3, 0.5; burn x1, x4. That is 360 settings,
+   16 draws each. Loss as planned (squared log ratios at the median and 90th percentile). Ties
+   within 1% of the best loss go to the slowest setting (lowest p_scale, then rate).
+5. **Where the starting fire sits in the town model.** A0 is often larger than the gap the model
+   leaves between ignitions and town (15 cells, 750 m). So a run's established fire is a disk of
+   area A0 whose near edge is at the drawn ignition point and which lies away from town (along
+   the slope of distance to development). Off-map parts are clipped: the fire came from beyond the
+   map. People within `event.run_cleared_cells` of the disk have left, as before.
+6. **The town map is 10 x 10 km.** A 90th-percentile run (2,700 ha in 12 hours) covers about a
+   quarter of it, so on the town map a run's size is capped by the map edge. Run sizes are judged
+   on the Togwotee arena; the town runs report losses.
 
 ## Data notes (11 December 2026, before anything is fitted)
 
@@ -85,3 +126,30 @@ None yet.
   per fire and a non-commercial licence. So the FIRED split becomes: fit on fires that started
   2001-2014, hold out 2015 to May 2021. The FIRED file itself is still to be downloaded by hand.
 - Test 4 (large-fire frequency, FIRED against MTBS) uses 2001-2020, the years all three overlap.
+7. **No `event.run_hours`.** Events already last 12 hours (`event.max_ticks` 144 of 5 minutes), the
+   length the fit uses, so no new setting was needed. The model change is `event.run_start_ha` and
+   the placement in item 5.
+8. **Code fix during the fit.** The first full run of `analysis/fit_runs.py` finished the search and
+   the held-out draws, then stopped on a wrong consistency check in test 3 before any test was
+   computed. The check was fixed and the tests run on the saved draws (`--reuse`); nothing in the
+   search was changed or rerun.
+
+## Results of the fit (12 December 2026)
+
+`analysis/fit_runs.py`; numbers in `analysis/figures/fit_runs/fit.json`.
+
+- q = 0.0146 a fire event (0.0045 by the planned product of shares). Dry 0.0073, extreme 0.0219.
+- Run spread, relative to the second calibration: p_scale 2, wind_c2 0.25, moisture of extinction
+  0.15, spread rate 0.3 per m/s, burn x1. On the fit draws: median 1,294 ha, 90th percentile
+  2,733 ha, against FIRED's 966 and 2,705.
+- **Test 1, met.** Held-out start sizes, 64 draws: median 2,138 ha and 90th percentile 4,153 ha,
+  against FIRED 2015-2021's 1,288 and 4,194 (1.66x and 0.99x).
+- **Test 2, half met.** Single-cell fires past 0.4 ha: 68% in the model, 35% in FPA-FOD (1.97x,
+  just inside). Past 40 ha: 0.8% against 6.5% (0.12x, not met). Ordinary fires almost never grow
+  large; in the model the large ones come from runs.
+- **Test 3, not met.** Roosevelt's 23 September from the morning outline under the airport's hourly
+  weather: 667 ha against 3,203 (0.21x), Sorensen 0.03 against 0.21 for the direction-blind guess.
+  The fitted run spread is set for the extreme preset's 11 m/s wind; the airport's weather that day
+  was mild and pointed elsewhere, as the second calibration found.
+- **Test 4, met.** Fires over 400 ha a year, 2001-2020: FIRED 14.0, MTBS 10.1 (9.0 wildfires only),
+  ratio 1.39.

@@ -195,6 +195,13 @@ class EventConfig(_Base):
     run_start_radius_cells: int = Field(
         8, ge=1, description=PH + "Radius of the established fire a run starts from (cells)."
     )
+    run_start_ha: list[float] = Field(
+        default_factory=list,
+        description=PH + "Sizes (ha) a run's established fire is drawn from, equally likely. When "
+        "set, the fire is a disk of that area whose near edge is at the ignition point and which "
+        "lies away from town, clipped at the map edge and kept out of the gap around development. "
+        "Empty: a disk of run_start_radius_cells centred on the ignition point.",
+    )
     run_cleared_cells: int = Field(
         6,
         ge=0,

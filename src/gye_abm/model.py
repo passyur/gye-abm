@@ -194,6 +194,7 @@ class GYEModel(mesa.Model):
         self._worry_before: list[float] = []  # per household, going into the last event
         self._run_start_cells = 0  # cells of the established fire a run event starts from
         self._run_cleared = 0  # people gone before a run starts
+        self._away: tuple[np.ndarray, np.ndarray] | None = None  # gradient of distance to town
         self._ctx_cache: dict[tuple[str, int], PolicyContext] = {}
         self.ledger = YearLedger()
         self.reward = RewardLedger(cfg.reward)
@@ -605,6 +606,19 @@ class GYEModel(mesa.Model):
             return False
         return bool(self.seeds.rng(Stream.FIRE, y, e + 1, 2).random() < p)
 
+    def _run_centre(self, ign: tuple[int, int], radius: float) -> tuple[float, float]:
+        """Centre of a run's established fire: ``radius`` cells from the ignition point, away
+        from development (up the slope of distance to it), so its near edge is at ``ign``."""
+        if self._away is None:
+            g = np.gradient(self.land.dist_to_developed.astype(np.float64))
+            self._away = (np.asarray(g[0]), np.asarray(g[1]))
+        gr, gc = self._away
+        v = np.array([gr[ign], gc[ign]])
+        n = float(np.hypot(*v))
+        if n == 0:  # flat distance (no development): stay put
+            return float(ign[0]), float(ign[1])
+        return float(ign[0] + radius * v[0] / n), float(ign[1] + radius * v[1] / n)
+
     def _scar_multiplier(self, y: int) -> np.ndarray:
         f = self.cfg.fire
         age = (y - self.burn_year).astype(np.float32)
@@ -664,9 +678,19 @@ class GYEModel(mesa.Model):
         recept = fm.receptivity(fm.moisture_factor(L.moisture_offset, w), mit, treat)
         state = fm.new_state(np.array([ign]), recept, w, self.seeds.rng(Stream.FIRE, y, e + 1, 1))
         self._run_start_cells = 0
+        centre = (float(ign[0]), float(ign[1]))
+        radius: float = 0.0
         if run:
-            radius = min(ec.run_start_radius_cells, max(ec.ignition_min_dist_cells - 2, 1))
-            self._run_start_cells = start_patch(state, ign, radius, fm.burn_ticks)
+            if ec.run_start_ha:
+                g = self.seeds.rng(Stream.FIRE, y, e + 1, 3)
+                ha = float(ec.run_start_ha[g.integers(len(ec.run_start_ha))])
+                radius = float(np.sqrt(ha * 1e4 / L.cell_size_m**2 / np.pi))
+                centre = self._run_centre(ign, radius)
+                keep = L.dist_to_developed >= max(ec.ignition_min_dist_cells - 2, 1)
+                self._run_start_cells = start_patch(state, centre, radius, fm.burn_ticks, keep)
+            else:
+                radius = min(ec.run_start_radius_cells, max(ec.ignition_min_dist_cells - 2, 1))
+                self._run_start_cells = start_patch(state, ign, radius, fm.burn_ticks)
 
         if isinstance(self.backend, OracleBackend):  # the only backend shown the future
             self.backend.begin_event(TrueFire(fm, state, L.roads, ec))
@@ -690,7 +714,7 @@ class GYEModel(mesa.Model):
             near = radius + ec.run_cleared_cells
             for a in agents:
                 (r, c) = a.location
-                if a.ev.present and np.hypot(r - ign[0], c - ign[1]) <= near:
+                if a.ev.present and np.hypot(r - centre[0], c - centre[1]) <= near:
                     a.ev.present = False
                     self._run_cleared += 1
         present = np.array([a.ev.present for a in agents])

@@ -1,0 +1,120 @@
+{
+  "record": {
+    "threshold_ha": 558.1,
+    "fires": {
+      "fit": 1364,
+      "hold": 646
+    },
+    "runs": {
+      "fit": 76,
+      "hold": 32
+    },
+    "run_day_ha": {
+      "fit": {
+        "median": 965.95,
+        "p90": 2704.7
+      },
+      "hold": {
+        "median": 1287.95,
+        "p90": 4194.420000000002
+      }
+    },
+    "start_ha_fit": [
+      1.0,
+      44.8,
+      77.4,
+      97.3,
+      134.0,
+      230.2,
+      294.3,
+      335.3,
+      367.3,
+      458.1,
+      496.4,
+      624.3,
+      832.7,
+      1133.9,
+      1426.9,
+      1486.3,
+      1604.9,
+      1939.6,
+      2498.9,
+      6353.4
+    ],
+    "start_ha_hold": [
+      1.0,
+      63.5,
+      176.4,
+      229.1,
+      270.0,
+      374.4,
+      436.1,
+      484.6,
+      518.1,
+      682.6,
+      750.1,
+      781.1,
+      997.7,
+      1283.4,
+      1789.0,
+      2245.1,
+      2380.0,
+      2811.3,
+      4625.2,
+      7864.0
+    ],
+    "fpa_fod_ignitions_fit": 5207,
+    "q_rate": 0.0146,
+    "q_product": 0.00445
+  },
+  "pick": {
+    "p_scale": 2.0,
+    "wind_c2": 0.25,
+    "extinction": 0.15,
+    "rate": 0.3,
+    "burn": 1
+  },
+  "tests": {
+    "1 run-day size, held out": {
+      "model_median": 2137.5,
+      "model_p90": 4152.5,
+      "fired_median": 1287.95,
+      "fired_p90": 4194.420000000002,
+      "ratios": [
+        1.66,
+        0.99
+      ],
+      "met": true
+    },
+    "2 small fires": {
+      "past 0.4 ha": {
+        "model": 0.6797,
+        "fpa_fod": 0.3458,
+        "ratio": 1.97,
+        "met": true
+      },
+      "past 40 ha": {
+        "model": 0.0078,
+        "fpa_fod": 0.0646,
+        "ratio": 0.12,
+        "met": false
+      }
+    },
+    "3 Roosevelt 23 Sep": {
+      "observed_ha": 3202.75,
+      "model_median_ha": 667.4,
+      "area_ratio": 0.208,
+      "sorensen_model": 0.031,
+      "sorensen_direction_blind": 0.206,
+      "met_where": false,
+      "met_area": false
+    },
+    "4 large-fire frequency": {
+      "fired_per_year": 14.0,
+      "mtbs_per_year": 10.1,
+      "mtbs_wildfire_only_per_year": 9.0,
+      "ratio": 1.39,
+      "met": true
+    }
+  }
+}

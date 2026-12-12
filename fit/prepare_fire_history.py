@@ -10,7 +10,11 @@ the links and checksums):
   attribute columns are used (latitude and longitude are columns, so no geometry is decoded).
 * ``mtbs/mtbs_perims_DD.dbf``: the attribute table of MTBS burned-area boundaries, 1984 onward
   (fires over about 400 ha in the West). Only the table is read; the outlines stay zipped.
-* ``fired/``: FIRED daily outlines, once downloaded by hand (the site refuses scripts).
+* ``fired/fired_conus_ak_to_January_2022_gpkg_shp/conus_ak_to2022001_events.dbf``: the attribute
+  table of FIRED fire events (MODIS burned area, November 2000 to January 2022), downloaded by hand
+  because the site refuses scripts. One row per fire with its ignition point, total area and
+  biggest single day of growth. Points are in the MODIS sinusoidal projection and are converted to
+  latitude and longitude here; the outlines are not read.
 
 Writes one CSV per source with the fires whose point of origin (FPA-FOD) or centre (MTBS) is in the
 box. Downloaded files are treated as data only: nothing in them is executed.
@@ -124,6 +128,50 @@ def mtbs(path: Path) -> pl.DataFrame:
     return df.sort("ig_date", "event_id")
 
 
+FIRED_DBF = "fired/fired_conus_ak_to_January_2022_gpkg_shp/conus_ak_to2022001_events.dbf"
+FIRED_COLUMNS = [
+    "id",
+    "ig_date",
+    "last_date",
+    "event_dur",
+    "tot_ar_km2",
+    "mx_grw_km2",
+    "mu_grw_km2",
+    "mx_grw_dte",
+    "x",
+    "y",
+]
+MODIS_R = 6371007.181  # sphere radius of the MODIS sinusoidal grid, metres (from the .prj)
+
+
+def fired(path: Path) -> pl.DataFrame:
+    df = read_dbf(path, FIRED_COLUMNS).with_columns(
+        pl.col("event_dur").cast(pl.Int32),
+        *(pl.col(c).cast(pl.Float64) for c in ("tot_ar_km2", "mx_grw_km2", "mu_grw_km2", "x", "y")),
+    )
+    lat = pl.col("y") / MODIS_R  # sinusoidal: y = R * lat, x = R * lon * cos(lat), in radians
+    df = df.with_columns(
+        lat.degrees().alias("lat"),
+        (pl.col("x") / (MODIS_R * lat.cos())).degrees().alias("lon"),
+    )
+    df = df.filter(pl.col("lat").is_between(*LAT) & pl.col("lon").is_between(*LON))
+    return (
+        df.with_columns(
+            pl.col("ig_date").str.slice(0, 4).cast(pl.Int32).alias("year"),
+            (pl.col("tot_ar_km2") * 100).round(1).alias("area_ha"),
+            (pl.col("mx_grw_km2") * 100).round(1).alias("max_day_ha"),
+            (pl.col("mu_grw_km2") * 100).round(1).alias("mean_day_ha"),
+            (pl.col("mx_grw_dte").str.to_date() - pl.col("ig_date").str.to_date())
+            .dt.total_days()
+            .alias("days_to_max"),
+            pl.col("lat").round(4),
+            pl.col("lon").round(4),
+        )
+        .drop("x", "y", "tot_ar_km2", "mx_grw_km2", "mu_grw_km2")
+        .sort("ig_date", "id")
+    )
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--src", type=Path, default=SRC)
@@ -138,6 +186,10 @@ def main() -> None:
     m.write_csv(a.out / "fire_history_mtbs.csv")
     ys = m["year"].to_list()
     print(f"MTBS: {m.height} burned areas in the box, {min(ys)}-{max(ys)}")
+    fe = fired(a.src / FIRED_DBF)
+    fe.write_csv(a.out / "fire_history_fired.csv")
+    ys = fe["year"].to_list()
+    print(f"FIRED: {fe.height} fire events in the box, {min(ys)}-{max(ys)}")
 
 
 if __name__ == "__main__":

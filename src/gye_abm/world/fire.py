@@ -302,18 +302,28 @@ def run_config(cfg: FireConfig) -> FireConfig:
     return cfg.model_copy(update=update)
 
 
-def start_patch(state: FireState, at: tuple[int, int], radius: int, burn_ticks: np.ndarray) -> int:
+def start_patch(
+    state: FireState,
+    at: tuple[float, float],
+    radius: float,
+    burn_ticks: np.ndarray,
+    allowed: np.ndarray | None = None,
+) -> int:
     """Turn a fresh fire into an established one: burnable cells within ``radius`` of ``at``
-    are burned, those on the patch's rim burning. Returns the patch's cell count."""
+    (and ``allowed``, when given) are burned, those on the patch's rim burning. ``at`` may lie
+    off the map; the patch is clipped. Returns the patch's cell count."""
     R, C = state.status.shape
     r0, c0 = at
+    k = int(np.ceil(radius))
     rs, cs = (
-        slice(max(r0 - radius, 0), min(r0 + radius + 1, R)),
-        slice(max(c0 - radius, 0), min(c0 + radius + 1, C)),
+        slice(min(max(int(np.floor(r0)) - k, 0), R), max(min(int(np.ceil(r0)) + k + 1, R), 0)),
+        slice(min(max(int(np.floor(c0)) - k, 0), C), max(min(int(np.ceil(c0)) + k + 1, C), 0)),
     )
     rr, cc = np.mgrid[rs, cs]
     d = np.hypot(rr - r0, cc - c0)
     inside = (d <= radius) & (state.receptivity[rs, cs] > 0)
+    if allowed is not None:
+        inside &= allowed[rs, cs]
     rim = inside & (d > radius - 1.5)
     st, bl, ia = state.status[rs, cs], state.burn_left[rs, cs], state.ignited_at[rs, cs]
     st[inside & ~rim] = BURNED

@@ -160,6 +160,8 @@ event:
   run_probability: {}
   # [PLACEHOLDER] Radius of the established fire a run starts from (cells).
   run_start_radius_cells: 8
+  # [PLACEHOLDER] Sizes (ha) a run's established fire is drawn from, equally likely. When set, the fire is a disk of that area whose near edge is at the ignition point and which lies away from town, clipped at the map edge and kept out of the gap around development. Empty: a disk of run_start_radius_cells centred on the ignition point.
+  run_start_ha: []
   # [PLACEHOLDER] People within this many cells of a run's established fire have left before the run starts: the fire has been burning for hours.
   run_cleared_cells: 6
   # Agents with no cue at all (no smoke, warning or evacuating neighbours) skip event decisions and stay put. Applies identically to every backend.
