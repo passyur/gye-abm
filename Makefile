@@ -188,10 +188,11 @@ jackson-cal2:
 RUNS = configs/fire/runs_placeholder.yaml
 SWEEPPLAN = -o plan=analysis/plan_run_sweep.md
 run-sweep:
-	for q in 0.1 0.3 1.0; do \
-		$(JACKSON) -o name=jackson_runs_$$q $(SWEEPPLAN) \
+	for q in 10 30 100; do \
+		p=$$(printf '%d.%02d' $$((q / 100)) $$((q % 100))); \
+		$(JACKSON) -o name=jackson_runs_q$$q $(SWEEPPLAN) \
 			-o "configs=[$(TETON_YAML),configs/communities/jackson.yaml,$(CAL2),$(RUNS)]" \
-			-o "overrides=[$(TEN),event.run_probability.dry=$$q,event.run_probability.extreme=$$q]"; \
+			-o "overrides=[$(TEN),event.run_probability.dry=$$p,event.run_probability.extreme=$$p]"; \
 	done
 	uv run python analysis/run_sweep.py
 

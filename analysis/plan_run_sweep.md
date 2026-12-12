@@ -35,4 +35,5 @@ smaller too (170-1,200 ha in a spot check).
 
 ## Deviations
 
-None yet.
+- Grid names are `jackson_runs_q10`, `q30` and `q100` (q in hundredths): grid names cannot contain
+  a dot. The first launch failed on this before running anything.
