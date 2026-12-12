@@ -62,7 +62,14 @@ from gye_abm.policy.levers import (
     subsidy_eligible,
 )
 from gye_abm.seeding import Seeds, Stream
-from gye_abm.world.fire import BURNING, UNBURNED, CAFireModel, mitigation_multiplier
+from gye_abm.world.fire import (
+    BURNING,
+    UNBURNED,
+    CAFireModel,
+    mitigation_multiplier,
+    run_config,
+    start_patch,
+)
 from gye_abm.world.landscape import KIND_LODGING, Landscape, generate_landscape
 from gye_abm.world.traffic import Traffic, choose_route
 from gye_abm.world.warnings import WarningSystem
@@ -116,6 +123,16 @@ class GYEModel(mesa.Model):
             cfg.fire,
             road=self.land.road,
         )
+        # run events spread with their own settings (opt-in: event.run_probability)
+        self.run_fire_model: CAFireModel | None = None
+        if any(v > 0 for v in cfg.event.run_probability.values()):
+            self.run_fire_model = CAFireModel(
+                self.land.fuel,
+                self.land.elevation,
+                self.land.cell_size_m,
+                run_config(cfg.fire),
+                road=self.land.road,
+            )
         self.backend: BaseBackend = backend or make_backend(cfg)
         self.spec = cfg.pop_spec
         self.year = 0
@@ -175,6 +192,7 @@ class GYEModel(mesa.Model):
         self.traces: list[EventTrace] = []
         self._event_costs: list[dict[str, Any]] = []  # per household, last event
         self._worry_before: list[float] = []  # per household, going into the last event
+        self._run_start_cells = 0  # cells of the established fire a run event starts from
         self._ctx_cache: dict[tuple[str, int], PolicyContext] = {}
         self.ledger = YearLedger()
         self.reward = RewardLedger(cfg.reward)
@@ -579,6 +597,13 @@ class GYEModel(mesa.Model):
         r, c = divmod(flat, self.land.shape[1])
         return int(r), int(c)
 
+    def _is_run(self, y: int, e: int) -> bool:
+        """Whether this event is a run, from its own draw (other streams are unaffected)."""
+        p = self.cfg.event.run_probability.get(self.cfg.weather, 0.0)
+        if p <= 0:
+            return False
+        return bool(self.seeds.rng(Stream.FIRE, y, e + 1, 2).random() < p)
+
     def _scar_multiplier(self, y: int) -> np.ndarray:
         f = self.cfg.fire
         age = (y - self.burn_year).astype(np.float32)
@@ -591,7 +616,15 @@ class GYEModel(mesa.Model):
         Both then face the same fire in the same state, so the cost difference is the
         regret of this backend's event decisions. The copy has its own generators and
         records, so the run itself is unchanged (tested)."""
-        shared = (self.land, self.fire_model, self.cfg, self.seeds, self.spec, self.traces)
+        shared = (
+            self.land,
+            self.fire_model,
+            self.run_fire_model,
+            self.cfg,
+            self.seeds,
+            self.spec,
+            self.traces,
+        )
         memo: dict[int, Any] = {id(x): x for x in shared}
         memo[id(self.backend)] = OracleBackend(self.cfg.event)
         memo[id(self.recorder)] = Recorder({})
@@ -625,15 +658,17 @@ class GYEModel(mesa.Model):
             L.shape, L.struct_rc, self.struct_ds, self.struct_hardened, cfg.fire
         )
         treat = self.land_manager.multiplier(self.treated_year, y) * self._scar_multiplier(y)
-        recept = self.fire_model.receptivity(
-            self.fire_model.moisture_factor(L.moisture_offset, w), mit, treat
-        )
-        state = self.fire_model.new_state(
-            np.array([ign]), recept, w, self.seeds.rng(Stream.FIRE, y, e + 1, 1)
-        )
+        run = self._is_run(y, e)
+        fm = self.run_fire_model if (run and self.run_fire_model is not None) else self.fire_model
+        recept = fm.receptivity(fm.moisture_factor(L.moisture_offset, w), mit, treat)
+        state = fm.new_state(np.array([ign]), recept, w, self.seeds.rng(Stream.FIRE, y, e + 1, 1))
+        self._run_start_cells = 0
+        if run:
+            radius = min(ec.run_start_radius_cells, max(ec.ignition_min_dist_cells - 2, 1))
+            self._run_start_cells = start_patch(state, ign, radius, fm.burn_ticks)
 
         if isinstance(self.backend, OracleBackend):  # the only backend shown the future
-            self.backend.begin_event(TrueFire(self.fire_model, state, L.roads, ec))
+            self.backend.begin_event(TrueFire(fm, state, L.roads, ec))
 
         # ---- who is here
         agents: list[Household] = [
@@ -676,7 +711,7 @@ class GYEModel(mesa.Model):
 
         for tick in range(1, ec.max_ticks + 1):
             t_end = tick
-            self.fire_model.step(state)
+            fm.step(state)
             burning = state.status == BURNING
             any_burning = bool(burning.any())
             dist = (
@@ -871,6 +906,7 @@ class GYEModel(mesa.Model):
             "ticks": t_end,
             "fire_active_at_end": bool(state.active),
             "cells_burned": int(burned.sum()),
+            "run_start_cells": self._run_start_cells,
             "structures_destroyed": int(hit.sum()),
             "first_warning_tick": first,
             "clearance_minutes": (clearance_tick - first) * tm

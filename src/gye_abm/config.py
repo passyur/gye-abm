@@ -118,6 +118,16 @@ def _default_weather() -> dict[str, WeatherPreset]:
     }
 
 
+class RunSettings(_Base):
+    """Spread settings during a run event (see ``EventConfig.run_probability``)."""
+
+    p_scale: float = Field(1.0, ge=0, description=PH + "Multiplier on every fuel's base_p.")
+    burn_scale: int = Field(1, ge=1, description=PH + "Multiplier on every fuel's burn_ticks.")
+    wind_c2: float | None = Field(None, description="Wind directionality; None keeps fire's.")
+    moisture_extinction: float | None = Field(None, description="None keeps fire's.")
+    spread_rate_per_ms: float | None = Field(None, description="None keeps fire's.")
+
+
 class FireConfig(_Base):
     fuels: dict[str, FuelParams] = Field(
         default_factory=_default_fuels, description=PH + "Fuel classes and spread parameters."
@@ -160,6 +170,10 @@ class FireConfig(_Base):
     road_factor: float = Field(
         0.35, description=PH + "Spread multiplier on road cells (verges burn; pavement does not)."
     )
+    run: RunSettings = Field(
+        default_factory=RunSettings,
+        description="Spread settings during a run event: an established fire making a big push.",
+    )
 
 
 class EventConfig(_Base):
@@ -173,6 +187,14 @@ class EventConfig(_Base):
     )
     ignition_min_dist_cells: int = Field(15, description=PH + "Min ignition distance from town.")
     ignition_max_dist_cells: int = Field(70, description=PH + "Max ignition distance from town.")
+    run_probability: dict[str, float] = Field(
+        default_factory=dict,
+        description=PH + "Chance, by weather preset, that a fire event is a run: an established "
+        "fire (a burned patch) spreading with fire.run settings. Empty: no runs.",
+    )
+    run_start_radius_cells: int = Field(
+        8, ge=1, description=PH + "Radius of the established fire a run starts from (cells)."
+    )
     decide_only_when_aware: bool = Field(
         True,
         description="Agents with no cue at all (no smoke, warning or evacuating neighbours) "

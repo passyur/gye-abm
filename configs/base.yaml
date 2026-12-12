@@ -131,6 +131,18 @@ fire:
   scar_recovery_years: 15
   # [PLACEHOLDER] Spread multiplier on road cells (verges burn; pavement does not).
   road_factor: 0.35
+  # Spread settings during a run event: an established fire making a big push.
+  run:
+    # [PLACEHOLDER] Multiplier on every fuel's base_p.
+    p_scale: 1.0
+    # [PLACEHOLDER] Multiplier on every fuel's burn_ticks.
+    burn_scale: 1
+    # Wind directionality; None keeps fire's.
+    wind_c2: null
+    # None keeps fire's.
+    moisture_extinction: null
+    # None keeps fire's.
+    spread_rate_per_ms: null
 event:
   # [PLACEHOLDER] Event step length in minutes.
   tick_minutes: 5.0
@@ -144,6 +156,10 @@ event:
   ignition_min_dist_cells: 15
   # [PLACEHOLDER] Max ignition distance from town.
   ignition_max_dist_cells: 70
+  # [PLACEHOLDER] Chance, by weather preset, that a fire event is a run: an established fire (a burned patch) spreading with fire.run settings. Empty: no runs.
+  run_probability: {}
+  # [PLACEHOLDER] Radius of the established fire a run starts from (cells).
+  run_start_radius_cells: 8
   # Agents with no cue at all (no smoke, warning or evacuating neighbours) skip event decisions and stay put. Applies identically to every backend.
   decide_only_when_aware: true
   # [PLACEHOLDER] Smoke visible within r cells.

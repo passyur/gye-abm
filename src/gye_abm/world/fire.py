@@ -25,7 +25,7 @@ from typing import Protocol
 
 import numpy as np
 
-from gye_abm.config import FUEL_NAMES, FireConfig, WeatherPreset
+from gye_abm.config import FUEL_NAMES, FireConfig, RunSettings, WeatherPreset
 
 UNBURNED, BURNING, BURNED = 0, 1, 2
 OFFSETS: tuple[tuple[int, int], ...] = (
@@ -281,3 +281,43 @@ def mitigation_multiplier(
         if d.size:
             m[struct_rc[d, 0], struct_rc[d, 1]] *= cfg.defend_factor
     return m
+
+
+def run_config(cfg: FireConfig) -> FireConfig:
+    """The fire settings used during a run event: ``cfg`` with ``cfg.run`` applied."""
+    r = cfg.run
+    fuels = {
+        n: f.model_copy(
+            update={
+                "base_p": min(f.base_p * r.p_scale, 1.0),
+                "burn_ticks": f.burn_ticks * r.burn_scale,
+            }
+        )
+        for n, f in cfg.fuels.items()
+    }
+    update: dict[str, object] = {"fuels": fuels, "run": RunSettings()}
+    for k in ("wind_c2", "moisture_extinction", "spread_rate_per_ms"):
+        if getattr(r, k) is not None:
+            update[k] = getattr(r, k)
+    return cfg.model_copy(update=update)
+
+
+def start_patch(state: FireState, at: tuple[int, int], radius: int, burn_ticks: np.ndarray) -> int:
+    """Turn a fresh fire into an established one: burnable cells within ``radius`` of ``at``
+    are burned, those on the patch's rim burning. Returns the patch's cell count."""
+    R, C = state.status.shape
+    r0, c0 = at
+    rs, cs = (
+        slice(max(r0 - radius, 0), min(r0 + radius + 1, R)),
+        slice(max(c0 - radius, 0), min(c0 + radius + 1, C)),
+    )
+    rr, cc = np.mgrid[rs, cs]
+    d = np.hypot(rr - r0, cc - c0)
+    inside = (d <= radius) & (state.receptivity[rs, cs] > 0)
+    rim = inside & (d > radius - 1.5)
+    st, bl, ia = state.status[rs, cs], state.burn_left[rs, cs], state.ignited_at[rs, cs]
+    st[inside & ~rim] = BURNED
+    st[rim] = BURNING
+    bl[rim] = burn_ticks[rs, cs][rim]
+    ia[inside] = 0
+    return int(inside.sum())
