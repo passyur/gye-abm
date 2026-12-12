@@ -77,3 +77,11 @@ so it is folded into every rate. Twenty-four years of one region; few runs near 
 ## Deviations
 
 None yet.
+
+## Data notes (11 December 2026, before anything is fitted)
+
+- FPA-FOD and MTBS are downloaded and cut to the box (`docs/fire_history.md`, `make fire-history`).
+- FIRED's release with daily outlines ends in May 2021; the release that runs to 2024 has one outline
+  per fire and a non-commercial licence. So the FIRED split becomes: fit on fires that started
+  2001-2014, hold out 2015 to May 2021. The FIRED file itself is still to be downloaded by hand.
+- Test 4 (large-fire frequency, FIRED against MTBS) uses 2001-2020, the years all three overlap.

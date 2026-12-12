@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal calibrate2 jackson-cal2 run-sweep clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal calibrate2 jackson-cal2 run-sweep fire-history clean
 
 install:
 	uv sync
@@ -158,6 +158,10 @@ jackson:
 # (docs/fire_calibration.md has the links); the calibration takes about five minutes on 14 cores.
 fires:
 	uv run python fit/prepare_fires.py
+
+# Regional fire history cut to the Greater Yellowstone box (docs/fire_history.md has the links).
+fire-history:
+	uv run python -I fit/prepare_fire_history.py
 calibrate:
 	uv run python analysis/calibrate_fire.py
 

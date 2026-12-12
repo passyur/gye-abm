@@ -67,6 +67,7 @@ make fires && make calibrate  # fit fire spread to nine days of three real fires
 make jackson-cal          # the Jackson comparison with calibrated fire (~1 h) -> analysis/figures/jackson_calibrated/
 make calibrate2 && make jackson-cal2  # second calibration (~2 h) and its Jackson rerun (~1 h)
 make run-sweep            # Jackson with run events in 10%, 30% and 100% of fire events (~1.5 h) -> analysis/figures/run_sweep/
+make fire-history         # regional fire history (FPA-FOD, MTBS) cut to the Greater Yellowstone box -> configs/validation/fire_history_*.csv
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
