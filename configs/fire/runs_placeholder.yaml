@@ -1,0 +1,22 @@
+# PLACEHOLDER run events, until regional fire history is in (analysis/plan_blowups.md).
+# Layer on top of the second calibration:
+#   -c configs/fire/calibrated2.yaml -c configs/fire/runs_placeholder.yaml
+# and set how common runs are with event.run_probability (none here: the sweep sets it).
+#
+# Run spread: the setting in the second calibration's search that best fits Roosevelt's
+# 23 September 2018 run on its own (analysis/figures/fire_calibration2/search.csv): p_scale 0.15,
+# wind_c2 0.131, moisture_extinction 0.2, spread_rate_per_ms 0.3, burn x4, all relative to the
+# base. calibrated2.yaml already scales base_p by 0.1 and burn_ticks by 4, hence 1.5 and 1 here.
+# Fitted on one day and tested on none.
+#
+# Start: an established fire of radius 13 cells (650 m, about 130 ha), the largest that fits
+# inside the base minimum ignition distance (15 cells). Roosevelt was 3,110 ha that morning.
+fire:
+  run:
+    p_scale: 1.5
+    burn_scale: 1
+    wind_c2: 0.131
+    moisture_extinction: 0.2
+    spread_rate_per_ms: 0.3
+event:
+  run_start_radius_cells: 13

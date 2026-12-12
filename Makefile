@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal calibrate2 jackson-cal2 clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal calibrate2 jackson-cal2 run-sweep clean
 
 install:
 	uv sync
@@ -183,6 +183,17 @@ jackson-cal2:
 	$(JACKSON) -o name=jackson_madeup_cal2 $(CAL2PLAN) -o "configs=[$(TETON_YAML),$(CAL2)]" \
 		-o "overrides=[$(TEN),landscape.n_residences=1200]"
 	uv run python analysis/jackson_calibrated.py --second
+
+# How common must runs be before policies pay? Placeholder run events, three grids, ~1.5 h.
+RUNS = configs/fire/runs_placeholder.yaml
+SWEEPPLAN = -o plan=analysis/plan_run_sweep.md
+run-sweep:
+	for q in 0.1 0.3 1.0; do \
+		$(JACKSON) -o name=jackson_runs_$$q $(SWEEPPLAN) \
+			-o "configs=[$(TETON_YAML),configs/communities/jackson.yaml,$(CAL2),$(RUNS)]" \
+			-o "overrides=[$(TEN),event.run_probability.dry=$$q,event.run_probability.extreme=$$q]"; \
+	done
+	uv run python analysis/run_sweep.py
 
 clean:
 	rm -rf runs .pytest_cache .mypy_cache .ruff_cache
