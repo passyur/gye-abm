@@ -22,6 +22,7 @@ decision backends. Built to `SPEC.md` (Dec 7, 2026), milestones M0–M8.
 | Fire calibration | done, partly | Nine days of three real fires, plan written before the runs. Cuts the overshoot from about 50x to 2-3x on typical days, but misses the one big run and places fire no better than a direction-blind guess. With it, fire in the Jackson comparison almost never reaches a home: [calibration](#calibration-fire-spread-fitted-to-three-real-fires). Opt-in: `configs/fire/calibrated.yaml` |
 | Second fire calibration | done, fails 3 of 4 tests | Adds burn time, dryness and wind-driven speed. Still cannot get both the slow days and the big run; no setting in its grid does, and the weather inputs were the same on the big day and the next. Fire in the Jackson comparison still almost never reaches a home: [second calibration](#second-calibration-burn-time-dryness-and-wind-driven-speed). Opt-in: `configs/fire/calibrated2.yaml` |
 | Run-frequency sweep | done, placeholder runs | Opt-in run events (an established fire making a big push) with placeholder settings from one day of the Roosevelt Fire. With runs in up to every dry and extreme fire event, no policy pays for itself in Jackson, and the order of policies holds until runs are in every event: [sweep](#sweep-how-common-must-runs-be-before-policies-pay). Opt-in: `configs/fire/runs_placeholder.yaml` |
+| Runs from fire history | done, 2 of 4 fit tests met, 1 half met | Run events sized and counted from regional fire history (FIRED, FPA-FOD, MTBS), plan locked before fitting. Runs come in 1.5% of fire events; with them, fire in the Jackson comparison still almost never reaches a home, no policy pays, and the order of policies does not change from half to double that rate: [runs](#runs-sized-from-regional-fire-history). Opt-in: `configs/fire/runs_fitted.yaml` |
 
 The backend-swap identity test already exists (`tests/test_model.py`): (a) rules vs
 random backends share landscape, population, ignitions, wind, presence and tourists;
@@ -67,7 +68,9 @@ make fires && make calibrate  # fit fire spread to nine days of three real fires
 make jackson-cal          # the Jackson comparison with calibrated fire (~1 h) -> analysis/figures/jackson_calibrated/
 make calibrate2 && make jackson-cal2  # second calibration (~2 h) and its Jackson rerun (~1 h)
 make run-sweep            # Jackson with run events in 10%, 30% and 100% of fire events (~1.5 h) -> analysis/figures/run_sweep/
-make fire-history         # regional fire history (FPA-FOD, MTBS) cut to the Greater Yellowstone box -> configs/validation/fire_history_*.csv
+make fire-history         # regional fire history (FPA-FOD, MTBS, FIRED) cut to the Greater Yellowstone box -> configs/validation/fire_history_*.csv
+make fit-runs             # fit run events to that history (~25 min) -> configs/fire/runs_fitted*.yaml, analysis/figures/fit_runs/
+make blowups              # Jackson with fitted runs at q/2, q and 2q (~1.5 h) -> analysis/figures/blowups/
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
@@ -864,6 +867,71 @@ real runs pay for policies here, it is because they are bigger, start closer to 
 spotting into town, none of which this placeholder has. Regional fire history (the blow-up plan)
 would settle the size and frequency; the starting place needs maps of where large fires began.
 
+### Runs sized from regional fire history
+
+The sweep above guessed how big and how common runs are. This replaces the guess with the region's
+fire record, following a plan locked before anything was fitted
+([`analysis/plan_blowups.md`](analysis/plan_blowups.md), Deviations 1-7 written before the fit, 8 a fix during it). The
+sources are FPA-FOD ignitions, MTBS large-fire outlines and FIRED's satellite fire events, cut to the
+Greater Yellowstone box ([`docs/fire_history.md`](docs/fire_history.md)). A **run day** is a FIRED
+fire-day in the top 5% of daily growth in the box (558 ha or more).
+
+- **How often (q).** 1.46% of fire events become runs: FIRED fires with a run day per FPA-FOD
+  ignition, 2001-2014. Dry weather gets half of that and extreme one and a half times
+  (0.73% and 2.19%), a judgment call because none of these sources carry weather (Deviation 3).
+- **How big they start.** The burned patch a run starts from is drawn from FIRED's fire sizes the day
+  before their first run day (1 to 6,350 ha, median about 480 ha), placed on the side of the ignition
+  away from town.
+- **How fast they spread.** A grid of 360 run settings on the Togwotee map under the extreme preset,
+  fitted to the median and 90th percentile of run-day growth.
+
+| Test, from the plan | Result |
+| --- | --- |
+| 1. Run-day growth on held-out years (2015-2021) within 2x | **Met.** Median 2,138 ha against 1,288 (1.66x); 90th percentile 4,153 against 4,194 (0.99x) |
+| 2. Ordinary fires: share past 0.4 ha and 40 ha within 2x of FPA-FOD | **Half met.** Past 0.4 ha 68% against 35% (1.97x); past 40 ha 0.8% against 6.5% (0.12x) |
+| 3. Roosevelt's 23 September, left out: beats the direction-blind guess, area within 3x | **Not met.** 667 ha against 3,203 (0.21x); Sorensen 0.03 against 0.21 |
+| 4. Fires over 400 ha a year, FIRED against MTBS, within 1.5x | **Met.** 14.0 against 10.1 (1.39x) |
+
+Test 3 fails for the reason the second calibration found: the fitted settings assume the extreme
+preset's 11 m/s wind, and the airport's weather that day was mild and blew elsewhere. The model can
+size runs in general but not say where a given one goes.
+
+**Jackson with fitted runs.** The same comparison as before (Teton County's people on Jackson's land,
+32 seeds, eight policies, rules and behavioral (MNL), 1,152 runs per setting), with the second
+calibration's ordinary fire plus fitted runs at q/2, q and 2q. Made-up land at q as a check.
+
+![Policy effects with fitted runs](analysis/figures/blowups/blowups.png)
+
+| Jackson, no policy | second calibration (no runs) | runs, q/2 | runs, q | runs, 2q | current fire |
+| --- | --- | --- | --- | --- | --- |
+| Area burned a year (cells) | 25 | 39 | 44 | 67 | 1,440 |
+| Homes lost a year | 0.002 | 0.005 | 0.007 | 0.007 | 1.7 |
+| People harmed in ten years | 0.00 | 0.02 | 0.04 | 0.09 | 10.6 |
+| No-policy runs (of 128) losing any home | 2 | 4 | 5 | 5 | 128 |
+
+Means of the rules and MNL runs ([`fire_size.csv`](analysis/figures/blowups/fire_size.csv));
+intervals in [`answers.csv`](analysis/figures/blowups/answers.csv) and
+[`effects.csv`](analysis/figures/blowups/effects.csv).
+
+- **Fire still almost never reaches a home.** Runs roughly double the area burned at the fitted rate
+  but lose about one home in 140 years. Runs start away from town and burn open land; the 10 km map
+  also caps how far one can go (Deviation 6).
+- **No policy pays, even at 2q.** Every policy's effect on social cost is above zero or has an
+  interval that includes it, under both backends. Tourist alerts come closest: +0.45% (rules) and
+  −0.04% (MNL, interval −0.13% to +0.001%) at q; +0.14% and −0.26% at 2q, both intervals touching
+  zero. Subsidies add 75% (rules) and 18% (MNL) to social cost.
+- **The order of policies does not move.** Kendall's tau is 1.00 between each step from no runs to
+  2q under both backends. Against the current fire's order it stays at 0.50 (rules) and 0.64 (MNL).
+- **Made-up land agrees.** Area burned doubles (38 to 82 cells a year), homes lost stay at 0.007 a
+  year, no policy pays.
+
+**What this means.** Sized and counted from the region's record, runs do not change Jackson's
+answer: with this fire model, the real land and Teton County's people, wildfire loses almost
+nothing to fire and every policy costs more than it saves. That answer rests on three things the
+record cannot settle: where runs start relative to town (here, always away from it), spotting into
+town (not modelled), and a 10 km map. The current fire's verdict, where tourist alerts and earlier
+warnings pay, loses over two hundred times as many homes a year as fire with fitted runs.
+
 ### What this means for real data
 
 - **Ask about money.** Whether subsidies beat mandates turns on how people respond to cost, subsidy and
@@ -876,6 +944,8 @@ would settle the size and frequency; the starting place needs maps of where larg
   blow-up day and the day after. Blow-ups need their own treatment before fire risk can be ranked.
   Placeholder runs in up to every dry and extreme fire event did not make any policy pay, so their size
   and where they start matter as much as how often they happen.
+  Runs sized and counted from regional fire history did not either, at half to double the fitted
+  rate; what is left open is where runs start relative to town and spotting into it.
 - **Find out how many tourists get warnings.** With the number of tourists, it decides whether alerts are
   the best policy here. Teton County publishes the second; no figure was found for the first.
 
@@ -1132,6 +1202,15 @@ Added for Teton County:
     far smaller than Roosevelt's 3,110 ha that morning. People within 6 more cells
     (`event.run_cleared_cells`) have left before the run. Runs happen equally often in dry and
     extreme weather, and the run's spread settings come from one day of one fire.
+
+72. **Fitted runs** (`configs/fire/runs_fitted.yaml`, opt-in). q is FIRED fires with a run day per
+    FPA-FOD ignition (a rate, not the planned product of shares, which gave 0.0045; Deviation 2).
+    Dry gets q/2 and extreme 1.5q, since the sources carry no weather (Deviation 3). Run days are
+    the top 5% of FIRED fire-days in the box. Start patches are drawn from FIRED's size the day
+    before the first run day and placed away from town, on cells at least as far from homes as the
+    ignition less two. Spread settings are fitted on the Togwotee map, not Jackson's. FIRED's events
+    release is used, not the daily one, so start sizes are rebuilt from event totals and growth
+    (Deviation 1).
 
 ## Observations from the rule baseline
 

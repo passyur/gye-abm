@@ -1,0 +1,133 @@
+question,backend,item,quantity,estimate,lo,hi,land
+1 no policy,rules,current fire,homes and lodgings lost per year,1.6422,1.3343,2.0281,Jackson
+1 no policy,rules,current fire,people harmed in ten years,15.2969,10.4062,20.8750,Jackson
+1 no policy,rules,current fire,"social cost, $ per household-year",3954.7414,3057.9020,4997.0630,Jackson
+1 no policy,behavioral_mnl,current fire,homes and lodgings lost per year,1.8156,1.5063,2.2094,Jackson
+1 no policy,behavioral_mnl,current fire,people harmed in ten years,5.8281,3.3746,8.7512,Jackson
+1 no policy,behavioral_mnl,current fire,"social cost, $ per household-year",2383.1043,1907.1885,2930.7906,Jackson
+1 no policy,rules,first calibration,homes and lodgings lost per year,0.0000,0.0000,0.0000,Jackson
+1 no policy,rules,first calibration,people harmed in ten years,0.0000,0.0000,0.0000,Jackson
+1 no policy,rules,first calibration,"social cost, $ per household-year",525.0029,510.4998,539.7887,Jackson
+1 no policy,behavioral_mnl,first calibration,homes and lodgings lost per year,0.0000,0.0000,0.0000,Jackson
+1 no policy,behavioral_mnl,first calibration,people harmed in ten years,0.0000,0.0000,0.0000,Jackson
+1 no policy,behavioral_mnl,first calibration,"social cost, $ per household-year",794.5074,782.9111,805.9399,Jackson
+1 no policy,rules,second calibration (q = 0),homes and lodgings lost per year,0.0031,0.0000,0.0094,Jackson
+1 no policy,rules,second calibration (q = 0),people harmed in ten years,0.0000,0.0000,0.0000,Jackson
+1 no policy,rules,second calibration (q = 0),"social cost, $ per household-year",530.6374,513.9772,549.0734,Jackson
+1 no policy,behavioral_mnl,second calibration (q = 0),homes and lodgings lost per year,0.0000,0.0000,0.0000,Jackson
+1 no policy,behavioral_mnl,second calibration (q = 0),people harmed in ten years,0.0000,0.0000,0.0000,Jackson
+1 no policy,behavioral_mnl,second calibration (q = 0),"social cost, $ per household-year",802.4258,789.9605,814.7558,Jackson
+1 no policy,rules,"fitted runs, q/2 = 0.0073",homes and lodgings lost per year,0.0078,0.0000,0.0203,Jackson
+1 no policy,rules,"fitted runs, q/2 = 0.0073",people harmed in ten years,0.0156,0.0000,0.0469,Jackson
+1 no policy,rules,"fitted runs, q/2 = 0.0073","social cost, $ per household-year",534.6117,515.9568,554.5782,Jackson
+1 no policy,behavioral_mnl,"fitted runs, q/2 = 0.0073",homes and lodgings lost per year,0.0016,0.0000,0.0047,Jackson
+1 no policy,behavioral_mnl,"fitted runs, q/2 = 0.0073",people harmed in ten years,0.0312,0.0000,0.0938,Jackson
+1 no policy,behavioral_mnl,"fitted runs, q/2 = 0.0073","social cost, $ per household-year",806.4868,793.5378,819.4929,Jackson
+1 no policy,rules,"fitted runs, q = 0.0146",homes and lodgings lost per year,0.0125,0.0000,0.0344,Jackson
+1 no policy,rules,"fitted runs, q = 0.0146",people harmed in ten years,0.0312,0.0000,0.0938,Jackson
+1 no policy,rules,"fitted runs, q = 0.0146","social cost, $ per household-year",538.2476,516.5690,562.7829,Jackson
+1 no policy,behavioral_mnl,"fitted runs, q = 0.0146",homes and lodgings lost per year,0.0016,0.0000,0.0047,Jackson
+1 no policy,behavioral_mnl,"fitted runs, q = 0.0146",people harmed in ten years,0.0469,0.0000,0.1406,Jackson
+1 no policy,behavioral_mnl,"fitted runs, q = 0.0146","social cost, $ per household-year",808.3658,794.3157,822.9834,Jackson
+1 no policy,rules,"fitted runs, 2q = 0.0292",homes and lodgings lost per year,0.0125,0.0000,0.0344,Jackson
+1 no policy,rules,"fitted runs, 2q = 0.0292",people harmed in ten years,0.0938,0.0000,0.2500,Jackson
+1 no policy,rules,"fitted runs, 2q = 0.0292","social cost, $ per household-year",549.4775,520.0934,584.2246,Jackson
+1 no policy,behavioral_mnl,"fitted runs, 2q = 0.0292",homes and lodgings lost per year,0.0016,0.0000,0.0047,Jackson
+1 no policy,behavioral_mnl,"fitted runs, 2q = 0.0292",people harmed in ten years,0.0781,0.0000,0.2031,Jackson
+1 no policy,behavioral_mnl,"fitted runs, 2q = 0.0292","social cost, $ per household-year",813.4627,797.9270,830.6007,Jackson
+pays from q,rules,subsidy,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,rules,subsidy_landlords,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,rules,code,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,rules,insurance_discount,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,rules,insurance_discount_6,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,rules,early_warning,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,rules,tourist_alerts,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,rules,landlord_requirement,smallest swept q (nan: not within sweep),NaN,,,Jackson
+order,rules,second calibration (q = 0),tau against current fire,0.5000,0.4286,0.6429,Jackson
+order,rules,"fitted runs, q/2 = 0.0073",tau against current fire,0.5000,0.4286,0.6429,Jackson
+order,rules,"fitted runs, q = 0.0146",tau against current fire,0.5000,0.4286,0.6429,Jackson
+order,rules,"fitted runs, 2q = 0.0292",tau against current fire,0.5000,0.4286,0.6429,Jackson
+order,rules,consecutive q,"tau, second calibration (q = 0) vs fitted runs, q/2 = 0.0073",1.0000,1.0000,1.0000,Jackson
+order,rules,consecutive q,"tau, fitted runs, q/2 = 0.0073 vs fitted runs, q = 0.0146",1.0000,1.0000,1.0000,Jackson
+order,rules,consecutive q,"tau, fitted runs, q = 0.0146 vs fitted runs, 2q = 0.0292",1.0000,1.0000,1.0000,Jackson
+best,rules,current fire,tourist_alerts,-11.0197,0.9955,,Jackson
+best,rules,first calibration,tourist_alerts,0.6085,1.0000,,Jackson
+best,rules,second calibration (q = 0),tourist_alerts,0.4325,1.0000,,Jackson
+best,rules,"fitted runs, q/2 = 0.0073",tourist_alerts,0.4534,1.0000,,Jackson
+best,rules,"fitted runs, q = 0.0146",tourist_alerts,0.4525,1.0000,,Jackson
+best,rules,"fitted runs, 2q = 0.0292",tourist_alerts,0.1408,1.0000,,Jackson
+pays from q,behavioral_mnl,subsidy,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,behavioral_mnl,subsidy_landlords,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,behavioral_mnl,code,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,behavioral_mnl,insurance_discount,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,behavioral_mnl,insurance_discount_6,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,behavioral_mnl,early_warning,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,behavioral_mnl,tourist_alerts,smallest swept q (nan: not within sweep),NaN,,,Jackson
+pays from q,behavioral_mnl,landlord_requirement,smallest swept q (nan: not within sweep),NaN,,,Jackson
+order,behavioral_mnl,second calibration (q = 0),tau against current fire,0.6429,0.3571,0.9286,Jackson
+order,behavioral_mnl,"fitted runs, q/2 = 0.0073",tau against current fire,0.6429,0.3571,0.9286,Jackson
+order,behavioral_mnl,"fitted runs, q = 0.0146",tau against current fire,0.6429,0.3571,0.9286,Jackson
+order,behavioral_mnl,"fitted runs, 2q = 0.0292",tau against current fire,0.6429,0.3571,0.9286,Jackson
+order,behavioral_mnl,consecutive q,"tau, second calibration (q = 0) vs fitted runs, q/2 = 0.0073",1.0000,1.0000,1.0000,Jackson
+order,behavioral_mnl,consecutive q,"tau, fitted runs, q/2 = 0.0073 vs fitted runs, q = 0.0146",1.0000,1.0000,1.0000,Jackson
+order,behavioral_mnl,consecutive q,"tau, fitted runs, q = 0.0146 vs fitted runs, 2q = 0.0292",1.0000,1.0000,1.0000,Jackson
+best,behavioral_mnl,current fire,tourist_alerts,-13.4493,1.0000,,Jackson
+best,behavioral_mnl,first calibration,tourist_alerts,-0.0463,1.0000,,Jackson
+best,behavioral_mnl,second calibration (q = 0),tourist_alerts,-0.0427,1.0000,,Jackson
+best,behavioral_mnl,"fitted runs, q/2 = 0.0073",tourist_alerts,-0.0424,1.0000,,Jackson
+best,behavioral_mnl,"fitted runs, q = 0.0146",tourist_alerts,-0.0423,1.0000,,Jackson
+best,behavioral_mnl,"fitted runs, 2q = 0.0292",tourist_alerts,-0.2570,1.0000,,Jackson
+1 no policy,rules,current fire,homes and lodgings lost per year,24.6141,20.4918,29.1129,made-up land
+1 no policy,rules,current fire,people harmed in ten years,31.8906,26.7184,37.5938,made-up land
+1 no policy,rules,current fire,"social cost, $ per household-year",13599.9534,11910.6703,15479.7222,made-up land
+1 no policy,behavioral_mnl,current fire,homes and lodgings lost per year,25.7047,21.8400,29.7448,made-up land
+1 no policy,behavioral_mnl,current fire,people harmed in ten years,2.4844,1.5625,3.5156,made-up land
+1 no policy,behavioral_mnl,current fire,"social cost, $ per household-year",8528.3774,7530.0244,9588.9299,made-up land
+1 no policy,rules,first calibration,homes and lodgings lost per year,0.0016,0.0000,0.0047,made-up land
+1 no policy,rules,first calibration,people harmed in ten years,0.0000,0.0000,0.0000,made-up land
+1 no policy,rules,first calibration,"social cost, $ per household-year",594.1599,560.9870,625.0909,made-up land
+1 no policy,behavioral_mnl,first calibration,homes and lodgings lost per year,0.0000,0.0000,0.0000,made-up land
+1 no policy,behavioral_mnl,first calibration,people harmed in ten years,0.0000,0.0000,0.0000,made-up land
+1 no policy,behavioral_mnl,first calibration,"social cost, $ per household-year",1005.4743,983.5974,1026.8724,made-up land
+1 no policy,rules,second calibration (q = 0),homes and lodgings lost per year,0.0016,0.0000,0.0047,made-up land
+1 no policy,rules,second calibration (q = 0),people harmed in ten years,0.0000,0.0000,0.0000,made-up land
+1 no policy,rules,second calibration (q = 0),"social cost, $ per household-year",615.1778,577.6615,650.5606,made-up land
+1 no policy,behavioral_mnl,second calibration (q = 0),homes and lodgings lost per year,0.0000,0.0000,0.0000,made-up land
+1 no policy,behavioral_mnl,second calibration (q = 0),people harmed in ten years,0.0000,0.0000,0.0000,made-up land
+1 no policy,behavioral_mnl,second calibration (q = 0),"social cost, $ per household-year",1020.2632,999.7798,1042.1132,made-up land
+1 no policy,rules,"fitted runs, q = 0.0146",homes and lodgings lost per year,0.0141,0.0000,0.0406,made-up land
+1 no policy,rules,"fitted runs, q = 0.0146",people harmed in ten years,0.0156,0.0000,0.0469,made-up land
+1 no policy,rules,"fitted runs, q = 0.0146","social cost, $ per household-year",639.9951,591.2459,693.7945,made-up land
+1 no policy,behavioral_mnl,"fitted runs, q = 0.0146",homes and lodgings lost per year,0.0000,0.0000,0.0000,made-up land
+1 no policy,behavioral_mnl,"fitted runs, q = 0.0146",people harmed in ten years,0.0000,0.0000,0.0000,made-up land
+1 no policy,behavioral_mnl,"fitted runs, q = 0.0146","social cost, $ per household-year",1027.0331,1006.2884,1048.2234,made-up land
+pays from q,rules,subsidy,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,rules,subsidy_landlords,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,rules,code,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,rules,insurance_discount,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,rules,insurance_discount_6,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,rules,early_warning,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,rules,tourist_alerts,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,rules,landlord_requirement,smallest swept q (nan: not within sweep),NaN,,,made-up land
+order,rules,second calibration (q = 0),tau against current fire,-0.1429,-0.2857,0.0000,made-up land
+order,rules,"fitted runs, q = 0.0146",tau against current fire,-0.1429,-0.2857,0.0000,made-up land
+order,rules,consecutive q,"tau, second calibration (q = 0) vs fitted runs, q = 0.0146",1.0000,0.9286,1.0000,made-up land
+best,rules,current fire,insurance_discount,-29.9095,0.9965,,made-up land
+best,rules,first calibration,tourist_alerts,1.2054,1.0000,,made-up land
+best,rules,second calibration (q = 0),tourist_alerts,0.8543,1.0000,,made-up land
+best,rules,"fitted runs, q = 0.0146",tourist_alerts,0.2950,1.0000,,made-up land
+pays from q,behavioral_mnl,subsidy,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,behavioral_mnl,subsidy_landlords,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,behavioral_mnl,code,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,behavioral_mnl,insurance_discount,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,behavioral_mnl,insurance_discount_6,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,behavioral_mnl,early_warning,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,behavioral_mnl,tourist_alerts,smallest swept q (nan: not within sweep),NaN,,,made-up land
+pays from q,behavioral_mnl,landlord_requirement,smallest swept q (nan: not within sweep),NaN,,,made-up land
+order,behavioral_mnl,second calibration (q = 0),tau against current fire,-0.1429,-0.2857,-0.0714,made-up land
+order,behavioral_mnl,"fitted runs, q = 0.0146",tau against current fire,-0.1429,-0.2857,-0.0714,made-up land
+order,behavioral_mnl,consecutive q,"tau, second calibration (q = 0) vs fitted runs, q = 0.0146",1.0000,1.0000,1.0000,made-up land
+best,behavioral_mnl,current fire,landlord_requirement,-16.9797,0.9575,,made-up land
+best,behavioral_mnl,first calibration,tourist_alerts,-0.0005,1.0000,,made-up land
+best,behavioral_mnl,second calibration (q = 0),tourist_alerts,-0.0116,1.0000,,made-up land
+best,behavioral_mnl,"fitted runs, q = 0.0146",tourist_alerts,-0.0114,1.0000,,made-up land

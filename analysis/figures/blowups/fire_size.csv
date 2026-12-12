@@ -1,0 +1,11 @@
+setup,cells_burned_per_year,homes_lost_per_year,runs_losing_a_home,runs,harmed_per_run,land
+current fire,1439.804,1.729,128,128,10.562,Jackson
+first calibration,16.805,0.000,0,128,0.000,Jackson
+second calibration (q = 0),24.974,0.002,2,128,0.000,Jackson
+"fitted runs, q/2 = 0.0073",38.737,0.005,4,128,0.023,Jackson
+"fitted runs, q = 0.0146",43.684,0.007,5,128,0.039,Jackson
+"fitted runs, 2q = 0.0292",66.834,0.007,5,128,0.086,Jackson
+current fire,3746.455,25.159,128,128,17.188,made-up land
+first calibration,24.777,0.001,1,128,0.000,made-up land
+second calibration (q = 0),37.971,0.001,1,128,0.000,made-up land
+"fitted runs, q = 0.0146",82.156,0.007,2,128,0.008,made-up land

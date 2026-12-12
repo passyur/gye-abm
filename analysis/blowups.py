@@ -68,7 +68,7 @@ def lands(q: float) -> dict[str, tuple[dict[str, str], dict[str, float], str]]:
 
 
 def figure(per: pl.DataFrame, labels: list[str], path: Path) -> None:
-    f, axes = plt.subplots(1, 2, figsize=(10.5, 4.8))
+    f, axes = plt.subplots(1, 2, figsize=(12.5, 4.8))
     t0 = per.filter(pl.col("land") == "Jackson")
     pols = [p for p in t0["policy"].unique(maintain_order=True).to_list() if p != "baseline"]
     for ax, be in zip(axes, PAIR, strict=True):
@@ -97,7 +97,7 @@ def figure(per: pl.DataFrame, labels: list[str], path: Path) -> None:
         ax.set_xlabel("Fire settings", color=MUTED)
         clean(ax, "y")
     axes[0].set_ylabel("Change in social cost against no policy, %")
-    axes[1].legend(frameon=False, fontsize=7, loc="upper right")
+    axes[1].legend(frameon=False, fontsize=7, loc="upper left", bbox_to_anchor=(1.01, 1))
     finish(
         f,
         path,

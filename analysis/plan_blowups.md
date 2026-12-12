@@ -118,14 +118,6 @@ quantiles and largest fires, and the summary numbers below. No model output.
 6. **The town map is 10 x 10 km.** A 90th-percentile run (2,700 ha in 12 hours) covers about a
    quarter of it, so on the town map a run's size is capped by the map edge. Run sizes are judged
    on the Togwotee arena; the town runs report losses.
-
-## Data notes (11 December 2026, before anything is fitted)
-
-- FPA-FOD and MTBS are downloaded and cut to the box (`docs/fire_history.md`, `make fire-history`).
-- FIRED's release with daily outlines ends in May 2021; the release that runs to 2024 has one outline
-  per fire and a non-commercial licence. So the FIRED split becomes: fit on fires that started
-  2001-2014, hold out 2015 to May 2021. The FIRED file itself is still to be downloaded by hand.
-- Test 4 (large-fire frequency, FIRED against MTBS) uses 2001-2020, the years all three overlap.
 7. **No `event.run_hours`.** Events already last 12 hours (`event.max_ticks` 144 of 5 minutes), the
    length the fit uses, so no new setting was needed. The model change is `event.run_start_ha` and
    the placement in item 5.
@@ -134,6 +126,13 @@ quantiles and largest fires, and the summary numbers below. No model output.
    computed. The check was fixed and the tests run on the saved draws (`--reuse`); nothing in the
    search was changed or rerun.
 
+## Data notes (11 December 2026, before anything is fitted)
+
+- FPA-FOD and MTBS are downloaded and cut to the box (`docs/fire_history.md`, `make fire-history`).
+- FIRED's release with daily outlines ends in May 2021; the release that runs to 2024 has one outline
+  per fire and a non-commercial licence. So the FIRED split becomes: fit on fires that started
+  2001-2014, hold out 2015 to May 2021. The FIRED file itself is still to be downloaded by hand.
+- Test 4 (large-fire frequency, FIRED against MTBS) uses 2001-2020, the years all three overlap.
 ## Results of the fit (12 December 2026)
 
 `analysis/fit_runs.py`; numbers in `analysis/figures/fit_runs/fit.json`.
@@ -153,3 +152,25 @@ quantiles and largest fires, and the summary numbers below. No model output.
   was mild and pointed elsewhere, as the second calibration found.
 - **Test 4, met.** Fires over 400 ha a year, 2001-2020: FIRED 14.0, MTBS 10.1 (9.0 wildfires only),
   ratio 1.39.
+
+## Jackson results (12 December 2026)
+
+`make blowups`: four grids of 1,152 runs each at commit b50555e, clean tree; analysis in
+`analysis/blowups.py`, outputs in `analysis/figures/blowups/`. The figure's legend was moved off the
+data afterwards; no number changed.
+
+| Jackson, no policy, means of rules and MNL | no runs (second calibration) | q/2 | q | 2q | current fire |
+| --- | --- | --- | --- | --- | --- |
+| Area burned a year (cells) | 25.0 | 38.7 | 43.7 | 66.8 | 1,440 |
+| Homes lost a year | 0.002 | 0.005 | 0.007 | 0.007 | 1.73 |
+| People harmed per ten-year run | 0.000 | 0.023 | 0.039 | 0.086 | 10.6 |
+
+- No policy pays at q/2, q or 2q under either backend: no effect on social cost has an interval
+  wholly below zero. Closest: tourist alerts, MNL, −0.04% (−0.13% to +0.001%) at q.
+- Kendall's tau between consecutive settings (no runs, q/2, q, 2q) is 1.00 under both backends.
+  Against the current fire: 0.50 (rules), 0.64 (MNL), unchanged from the second calibration.
+- Made-up land at q: 82 cells a year against 38 without runs, homes lost 0.007 a year, no policy
+  pays.
+- So the plan's question, whether runs at the rate and size the region's record shows change the
+  Jackson answer, gets a no within this model. Left open: start placement relative to town
+  (always away from it here), spotting into town, and the 10 km map edge (item 6).

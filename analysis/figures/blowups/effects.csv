@@ -1,0 +1,161 @@
+setup,q,backend,policy,effect_pct,ci_lo,ci_hi,land
+current fire,,rules,subsidy,10.4752,7.6376,15.3013,Jackson
+current fire,,rules,subsidy_landlords,10.8253,7.8729,15.7921,Jackson
+current fire,,rules,code,1.0026,0.0012,2.1944,Jackson
+current fire,,rules,insurance_discount,1.4490,0.0950,3.5675,Jackson
+current fire,,rules,insurance_discount_6,1.0152,0.2449,2.6147,Jackson
+current fire,,rules,early_warning,-5.3447,-8.9050,-1.1681,Jackson
+current fire,,rules,tourist_alerts,-11.0197,-13.9587,-7.8935,Jackson
+current fire,,rules,landlord_requirement,0.1887,-0.3798,0.8119,Jackson
+current fire,,behavioral_mnl,subsidy,5.8958,4.5657,7.5327,Jackson
+current fire,,behavioral_mnl,subsidy_landlords,6.3809,4.4021,8.6395,Jackson
+current fire,,behavioral_mnl,code,0.2142,-0.8376,1.0477,Jackson
+current fire,,behavioral_mnl,insurance_discount,-0.0658,-0.4074,0.2182,Jackson
+current fire,,behavioral_mnl,insurance_discount_6,0.0446,0.0257,0.0711,Jackson
+current fire,,behavioral_mnl,early_warning,-0.6205,-6.5735,6.5671,Jackson
+current fire,,behavioral_mnl,tourist_alerts,-13.4493,-18.6951,-8.0352,Jackson
+current fire,,behavioral_mnl,landlord_requirement,0.1931,-1.3922,1.7281,Jackson
+first calibration,,rules,subsidy,77.1161,74.9112,79.3487,Jackson
+first calibration,,rules,subsidy_landlords,81.2054,78.8577,83.6397,Jackson
+first calibration,,rules,code,22.1746,20.9815,23.4116,Jackson
+first calibration,,rules,insurance_discount,16.9505,15.9044,18.0565,Jackson
+first calibration,,rules,insurance_discount_6,5.5907,5.1446,6.0669,Jackson
+first calibration,,rules,early_warning,24.6144,23.3158,25.8020,Jackson
+first calibration,,rules,tourist_alerts,0.6085,0.4525,0.7836,Jackson
+first calibration,,rules,landlord_requirement,10.5305,9.6469,11.4001,Jackson
+first calibration,,behavioral_mnl,subsidy,18.0145,17.3362,18.6950,Jackson
+first calibration,,behavioral_mnl,subsidy_landlords,21.2059,20.5376,21.8757,Jackson
+first calibration,,behavioral_mnl,code,4.5926,4.3942,4.7869,Jackson
+first calibration,,behavioral_mnl,insurance_discount,0.6325,0.5111,0.7530,Jackson
+first calibration,,behavioral_mnl,insurance_discount_6,0.1646,0.1141,0.2174,Jackson
+first calibration,,behavioral_mnl,early_warning,14.1803,12.6087,15.7888,Jackson
+first calibration,,behavioral_mnl,tourist_alerts,-0.0463,-0.1340,-0.0004,Jackson
+first calibration,,behavioral_mnl,landlord_requirement,4.1631,3.8217,4.4823,Jackson
+second calibration (q = 0),0.0000,rules,subsidy,76.4417,73.7876,78.9831,Jackson
+second calibration (q = 0),0.0000,rules,subsidy_landlords,80.5270,77.6955,83.3087,Jackson
+second calibration (q = 0),0.0000,rules,code,21.9103,20.6565,23.1989,Jackson
+second calibration (q = 0),0.0000,rules,insurance_discount,16.6960,15.5259,17.8821,Jackson
+second calibration (q = 0),0.0000,rules,insurance_discount_6,5.5504,5.0464,6.0713,Jackson
+second calibration (q = 0),0.0000,rules,early_warning,25.1286,23.7057,26.5206,Jackson
+second calibration (q = 0),0.0000,rules,tourist_alerts,0.4325,0.2910,0.5920,Jackson
+second calibration (q = 0),0.0000,rules,landlord_requirement,10.4374,9.5301,11.3305,Jackson
+second calibration (q = 0),0.0000,behavioral_mnl,subsidy,17.8290,17.1185,18.5601,Jackson
+second calibration (q = 0),0.0000,behavioral_mnl,subsidy_landlords,20.9928,20.2837,21.7388,Jackson
+second calibration (q = 0),0.0000,behavioral_mnl,code,4.5573,4.3630,4.7525,Jackson
+second calibration (q = 0),0.0000,behavioral_mnl,insurance_discount,0.6262,0.5027,0.7494,Jackson
+second calibration (q = 0),0.0000,behavioral_mnl,insurance_discount_6,0.1569,0.1071,0.2086,Jackson
+second calibration (q = 0),0.0000,behavioral_mnl,early_warning,14.6153,12.9065,16.2155,Jackson
+second calibration (q = 0),0.0000,behavioral_mnl,tourist_alerts,-0.0427,-0.1280,0.0011,Jackson
+second calibration (q = 0),0.0000,behavioral_mnl,landlord_requirement,4.1550,3.8431,4.4640,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,rules,subsidy,75.7840,72.9493,78.6093,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,rules,subsidy_landlords,79.8683,76.8402,82.9050,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,rules,code,21.6465,20.2844,23.0113,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,rules,insurance_discount,16.5347,15.3519,17.7217,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,rules,insurance_discount_6,5.5036,4.9851,6.0224,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,rules,early_warning,24.9526,23.5713,26.3359,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,rules,tourist_alerts,0.4534,0.3157,0.6097,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,rules,landlord_requirement,10.3364,9.4082,11.2251,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,behavioral_mnl,subsidy,17.7390,17.0589,18.4370,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,behavioral_mnl,subsidy_landlords,20.8905,20.1931,21.6400,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,behavioral_mnl,code,4.5344,4.3443,4.7265,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,behavioral_mnl,insurance_discount,0.6223,0.5005,0.7464,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,behavioral_mnl,insurance_discount_6,0.1560,0.1066,0.2065,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,behavioral_mnl,early_warning,14.4073,12.7548,16.0135,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,behavioral_mnl,tourist_alerts,-0.0424,-0.1272,0.0012,Jackson
+"fitted runs, q/2 = 0.0073",0.0073,behavioral_mnl,landlord_requirement,4.1301,3.8149,4.4382,Jackson
+"fitted runs, q = 0.0146",0.0146,rules,subsidy,75.2367,71.6674,78.5422,Jackson
+"fitted runs, q = 0.0146",0.0146,rules,subsidy_landlords,79.2880,75.5009,82.8142,Jackson
+"fitted runs, q = 0.0146",0.0146,rules,code,21.2622,19.3356,22.9657,Jackson
+"fitted runs, q = 0.0146",0.0146,rules,insurance_discount,16.4262,15.1490,17.6885,Jackson
+"fitted runs, q = 0.0146",0.0146,rules,insurance_discount_6,5.4656,4.9013,6.0113,Jackson
+"fitted runs, q = 0.0146",0.0146,rules,early_warning,24.4969,22.8163,26.1501,Jackson
+"fitted runs, q = 0.0146",0.0146,rules,tourist_alerts,0.4525,0.3157,0.6065,Jackson
+"fitted runs, q = 0.0146",0.0146,rules,landlord_requirement,10.2550,9.2805,11.2082,Jackson
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,subsidy,17.7011,17.0281,18.3868,Jackson
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,subsidy_landlords,20.8483,20.1388,21.5850,Jackson
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,code,4.5238,4.3332,4.7159,Jackson
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,insurance_discount,0.6208,0.4993,0.7448,Jackson
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,insurance_discount_6,0.1557,0.1064,0.2057,Jackson
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,early_warning,14.3799,12.7465,15.9988,Jackson
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,tourist_alerts,-0.0423,-0.1269,0.0012,Jackson
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,landlord_requirement,4.1183,3.7998,4.4257,Jackson
+"fitted runs, 2q = 0.0292",0.0292,rules,subsidy,73.6616,69.1936,77.8294,Jackson
+"fitted runs, 2q = 0.0292",0.0292,rules,subsidy_landlords,77.6650,73.0110,82.0674,Jackson
+"fitted runs, 2q = 0.0292",0.0292,rules,code,20.8147,18.8016,22.7033,Jackson
+"fitted runs, 2q = 0.0292",0.0292,rules,insurance_discount,16.0407,14.6639,17.4030,Jackson
+"fitted runs, 2q = 0.0292",0.0292,rules,insurance_discount_6,5.3605,4.8274,5.9228,Jackson
+"fitted runs, 2q = 0.0292",0.0292,rules,early_warning,24.0573,22.2424,25.8792,Jackson
+"fitted runs, 2q = 0.0292",0.0292,rules,tourist_alerts,0.1408,-0.5095,0.5638,Jackson
+"fitted runs, 2q = 0.0292",0.0292,rules,landlord_requirement,10.0265,9.0745,11.0100,Jackson
+"fitted runs, 2q = 0.0292",0.0292,behavioral_mnl,subsidy,17.5921,16.9082,18.2918,Jackson
+"fitted runs, 2q = 0.0292",0.0292,behavioral_mnl,subsidy_landlords,20.7243,19.9933,21.4897,Jackson
+"fitted runs, 2q = 0.0292",0.0292,behavioral_mnl,code,4.4949,4.3095,4.6896,Jackson
+"fitted runs, 2q = 0.0292",0.0292,behavioral_mnl,insurance_discount,0.6154,0.4947,0.7406,Jackson
+"fitted runs, 2q = 0.0292",0.0292,behavioral_mnl,insurance_discount_6,0.1540,0.1050,0.2044,Jackson
+"fitted runs, 2q = 0.0292",0.0292,behavioral_mnl,early_warning,14.1911,12.5815,15.7677,Jackson
+"fitted runs, 2q = 0.0292",0.0292,behavioral_mnl,tourist_alerts,-0.2570,-0.7225,0.0004,Jackson
+"fitted runs, 2q = 0.0292",0.0292,behavioral_mnl,landlord_requirement,4.0907,3.7563,4.4028,Jackson
+current fire,,rules,subsidy,-19.3242,-23.9673,-14.4943,made-up land
+current fire,,rules,subsidy_landlords,-19.4229,-24.0328,-14.7085,made-up land
+current fire,,rules,code,-21.1738,-25.9910,-16.1777,made-up land
+current fire,,rules,insurance_discount,-29.9095,-36.1469,-23.7955,made-up land
+current fire,,rules,insurance_discount_6,-6.4382,-8.5575,-4.4304,made-up land
+current fire,,rules,early_warning,-11.5164,-14.1497,-8.9460,made-up land
+current fire,,rules,tourist_alerts,-11.3150,-13.0435,-9.5922,made-up land
+current fire,,rules,landlord_requirement,-25.8310,-31.1314,-20.3884,made-up land
+current fire,,behavioral_mnl,subsidy,-4.2413,-6.4637,-2.0785,made-up land
+current fire,,behavioral_mnl,subsidy_landlords,-5.0449,-7.7258,-2.5242,made-up land
+current fire,,behavioral_mnl,code,-14.9621,-17.7895,-11.9389,made-up land
+current fire,,behavioral_mnl,insurance_discount,-6.0135,-8.2211,-3.9307,made-up land
+current fire,,behavioral_mnl,insurance_discount_6,-1.3264,-2.8322,-0.3024,made-up land
+current fire,,behavioral_mnl,early_warning,-0.2831,-1.2944,0.6002,made-up land
+current fire,,behavioral_mnl,tourist_alerts,-1.5401,-2.3259,-0.9044,made-up land
+current fire,,behavioral_mnl,landlord_requirement,-16.9797,-20.9598,-13.0037,made-up land
+first calibration,,rules,subsidy,69.3305,65.6756,73.4105,made-up land
+first calibration,,rules,subsidy_landlords,77.0759,73.1709,81.4981,made-up land
+first calibration,,rules,code,35.7806,32.6814,39.2629,made-up land
+first calibration,,rules,insurance_discount,27.4875,25.1973,30.0403,made-up land
+first calibration,,rules,insurance_discount_6,8.4442,7.6843,9.2152,made-up land
+first calibration,,rules,early_warning,37.2541,34.7967,40.0943,made-up land
+first calibration,,rules,tourist_alerts,1.2054,0.9844,1.4364,made-up land
+first calibration,,rules,landlord_requirement,19.7199,18.2978,21.2053,made-up land
+first calibration,,behavioral_mnl,subsidy,13.9301,13.4055,14.4265,made-up land
+first calibration,,behavioral_mnl,subsidy_landlords,18.2224,17.6734,18.7797,made-up land
+first calibration,,behavioral_mnl,code,5.3361,5.1127,5.5891,made-up land
+first calibration,,behavioral_mnl,insurance_discount,1.0075,0.8647,1.1543,made-up land
+first calibration,,behavioral_mnl,insurance_discount_6,0.1727,0.1232,0.2294,made-up land
+first calibration,,behavioral_mnl,early_warning,10.0240,8.0852,12.0777,made-up land
+first calibration,,behavioral_mnl,tourist_alerts,-0.0005,-0.0370,0.0340,made-up land
+first calibration,,behavioral_mnl,landlord_requirement,6.2414,5.9377,6.5374,made-up land
+second calibration (q = 0),0.0000,rules,subsidy,66.7911,62.7703,71.2119,made-up land
+second calibration (q = 0),0.0000,rules,subsidy_landlords,74.1995,69.8418,79.0664,made-up land
+second calibration (q = 0),0.0000,rules,code,34.1154,30.8936,37.5758,made-up land
+second calibration (q = 0),0.0000,rules,insurance_discount,26.4447,23.9980,29.0186,made-up land
+second calibration (q = 0),0.0000,rules,insurance_discount_6,8.2189,7.3533,9.0991,made-up land
+second calibration (q = 0),0.0000,rules,early_warning,35.5551,32.7811,38.5394,made-up land
+second calibration (q = 0),0.0000,rules,tourist_alerts,0.8543,0.6832,1.0363,made-up land
+second calibration (q = 0),0.0000,rules,landlord_requirement,18.9322,17.3635,20.5865,made-up land
+second calibration (q = 0),0.0000,behavioral_mnl,subsidy,13.7801,13.2833,14.2268,made-up land
+second calibration (q = 0),0.0000,behavioral_mnl,subsidy_landlords,17.9780,17.4588,18.4895,made-up land
+second calibration (q = 0),0.0000,behavioral_mnl,code,5.2446,5.0152,5.4894,made-up land
+second calibration (q = 0),0.0000,behavioral_mnl,insurance_discount,1.0000,0.8700,1.1301,made-up land
+second calibration (q = 0),0.0000,behavioral_mnl,insurance_discount_6,0.1937,0.1390,0.2541,made-up land
+second calibration (q = 0),0.0000,behavioral_mnl,early_warning,9.1130,7.3051,10.9727,made-up land
+second calibration (q = 0),0.0000,behavioral_mnl,tourist_alerts,-0.0116,-0.0404,0.0135,made-up land
+second calibration (q = 0),0.0000,behavioral_mnl,landlord_requirement,6.1947,5.8665,6.5103,made-up land
+"fitted runs, q = 0.0146",0.0146,rules,subsidy,63.5411,57.2353,69.6714,made-up land
+"fitted runs, q = 0.0146",0.0146,rules,subsidy_landlords,70.7105,63.8067,77.2557,made-up land
+"fitted runs, q = 0.0146",0.0146,rules,code,31.9886,27.9608,36.3173,made-up land
+"fitted runs, q = 0.0146",0.0146,rules,insurance_discount,24.6079,21.1444,28.0929,made-up land
+"fitted runs, q = 0.0146",0.0146,rules,insurance_discount_6,7.4764,5.9768,8.8865,made-up land
+"fitted runs, q = 0.0146",0.0146,rules,early_warning,33.9050,29.9755,37.7885,made-up land
+"fitted runs, q = 0.0146",0.0146,rules,tourist_alerts,0.2950,-0.9193,1.0271,made-up land
+"fitted runs, q = 0.0146",0.0146,rules,landlord_requirement,17.9711,15.9656,20.1163,made-up land
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,subsidy,13.7054,13.2333,14.1375,made-up land
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,subsidy_landlords,17.8712,17.3843,18.3573,made-up land
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,code,5.2033,4.9811,5.4416,made-up land
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,insurance_discount,0.9969,0.8681,1.1248,made-up land
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,insurance_discount_6,0.1925,0.1384,0.2534,made-up land
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,early_warning,9.0447,7.2115,10.9067,made-up land
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,tourist_alerts,-0.0114,-0.0400,0.0135,made-up land
+"fitted runs, q = 0.0146",0.0146,behavioral_mnl,landlord_requirement,6.1534,5.8143,6.4888,made-up land
