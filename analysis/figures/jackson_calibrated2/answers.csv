@@ -1,0 +1,169 @@
+question,backend,item,quantity,estimate,lo,hi
+1 no policy,rules,made-up land,homes and lodgings lost per year,24.6141,20.4918,29.1129
+1 no policy,rules,made-up land,people harmed in ten years,31.8906,26.7184,37.5938
+1 no policy,rules,made-up land,"social cost, $ per household-year",13599.9534,11910.6703,15479.7222
+1 no policy,behavioral_mnl,made-up land,homes and lodgings lost per year,25.7047,21.8400,29.7448
+1 no policy,behavioral_mnl,made-up land,people harmed in ten years,2.4844,1.5625,3.5156
+1 no policy,behavioral_mnl,made-up land,"social cost, $ per household-year",8528.3774,7530.0244,9588.9299
+1 no policy,rules,Jackson,homes and lodgings lost per year,1.6422,1.3343,2.0281
+1 no policy,rules,Jackson,people harmed in ten years,15.2969,10.4062,20.8750
+1 no policy,rules,Jackson,"social cost, $ per household-year",3954.7414,3057.9020,4997.0630
+1 no policy,behavioral_mnl,Jackson,homes and lodgings lost per year,1.8156,1.5063,2.2094
+1 no policy,behavioral_mnl,Jackson,people harmed in ten years,5.8281,3.3746,8.7512
+1 no policy,behavioral_mnl,Jackson,"social cost, $ per household-year",2383.1043,1907.1885,2930.7906
+1 no policy,rules,"made-up land, first calibration",homes and lodgings lost per year,0.0016,0.0000,0.0047
+1 no policy,rules,"made-up land, first calibration",people harmed in ten years,0.0000,0.0000,0.0000
+1 no policy,rules,"made-up land, first calibration","social cost, $ per household-year",594.1599,560.9870,625.0909
+1 no policy,behavioral_mnl,"made-up land, first calibration",homes and lodgings lost per year,0.0000,0.0000,0.0000
+1 no policy,behavioral_mnl,"made-up land, first calibration",people harmed in ten years,0.0000,0.0000,0.0000
+1 no policy,behavioral_mnl,"made-up land, first calibration","social cost, $ per household-year",1005.4743,983.5974,1026.8724
+1 no policy,rules,"Jackson, first calibration",homes and lodgings lost per year,0.0000,0.0000,0.0000
+1 no policy,rules,"Jackson, first calibration",people harmed in ten years,0.0000,0.0000,0.0000
+1 no policy,rules,"Jackson, first calibration","social cost, $ per household-year",525.0029,510.4998,539.7887
+1 no policy,behavioral_mnl,"Jackson, first calibration",homes and lodgings lost per year,0.0000,0.0000,0.0000
+1 no policy,behavioral_mnl,"Jackson, first calibration",people harmed in ten years,0.0000,0.0000,0.0000
+1 no policy,behavioral_mnl,"Jackson, first calibration","social cost, $ per household-year",794.5074,782.9111,805.9399
+1 no policy,rules,"made-up land, second calibration",homes and lodgings lost per year,0.0016,0.0000,0.0047
+1 no policy,rules,"made-up land, second calibration",people harmed in ten years,0.0000,0.0000,0.0000
+1 no policy,rules,"made-up land, second calibration","social cost, $ per household-year",615.1778,577.6615,650.5606
+1 no policy,behavioral_mnl,"made-up land, second calibration",homes and lodgings lost per year,0.0000,0.0000,0.0000
+1 no policy,behavioral_mnl,"made-up land, second calibration",people harmed in ten years,0.0000,0.0000,0.0000
+1 no policy,behavioral_mnl,"made-up land, second calibration","social cost, $ per household-year",1020.2632,999.7798,1042.1132
+1 no policy,rules,"Jackson, second calibration",homes and lodgings lost per year,0.0031,0.0000,0.0094
+1 no policy,rules,"Jackson, second calibration",people harmed in ten years,0.0000,0.0000,0.0000
+1 no policy,rules,"Jackson, second calibration","social cost, $ per household-year",530.6374,513.9772,549.0734
+1 no policy,behavioral_mnl,"Jackson, second calibration",homes and lodgings lost per year,0.0000,0.0000,0.0000
+1 no policy,behavioral_mnl,"Jackson, second calibration",people harmed in ten years,0.0000,0.0000,0.0000
+1 no policy,behavioral_mnl,"Jackson, second calibration","social cost, $ per household-year",802.4258,789.9605,814.7558
+order,rules,made-up land,"tau, current vs first calibration",-0.1429,-0.2857,0.0000
+"change, points",rules,subsidy,made-up land: current vs first calibration,88.6547,82.5696,94.8787
+"change, points",rules,subsidy_landlords,made-up land: current vs first calibration,96.4988,90.2552,102.9636
+"change, points",rules,code,made-up land: current vs first calibration,56.9545,50.5901,63.1411
+"change, points",rules,insurance_discount,made-up land: current vs first calibration,57.3970,50.8077,64.0396
+"change, points",rules,insurance_discount_6,made-up land: current vs first calibration,14.8824,13.1839,16.7578
+"change, points",rules,early_warning,made-up land: current vs first calibration,48.7705,45.3508,52.2576
+"change, points",rules,tourist_alerts,made-up land: current vs first calibration,12.5204,10.8105,14.2227
+"change, points",rules,landlord_requirement,made-up land: current vs first calibration,45.5509,39.9825,51.2504
+order,rules,made-up land,"tau, current vs second calibration",-0.1429,-0.2857,0.0000
+"change, points",rules,subsidy,made-up land: current vs second calibration,86.1153,80.2959,92.2732
+"change, points",rules,subsidy_landlords,made-up land: current vs second calibration,93.6225,87.7346,100.0632
+"change, points",rules,code,made-up land: current vs second calibration,55.2893,49.2521,61.1397
+"change, points",rules,insurance_discount,made-up land: current vs second calibration,56.3542,49.9999,62.7203
+"change, points",rules,insurance_discount_6,made-up land: current vs second calibration,14.6571,12.9896,16.4919
+"change, points",rules,early_warning,made-up land: current vs second calibration,47.0715,43.5398,50.7367
+"change, points",rules,tourist_alerts,made-up land: current vs second calibration,12.1693,10.4174,13.8707
+"change, points",rules,landlord_requirement,made-up land: current vs second calibration,44.7633,39.3241,50.2061
+order,rules,made-up land,"tau, first calibration vs second calibration",1.0000,0.9286,1.0000
+"change, points",rules,subsidy,made-up land: first calibration vs second calibration,-2.5394,-4.0714,-1.2169
+"change, points",rules,subsidy_landlords,made-up land: first calibration vs second calibration,-2.8763,-4.5379,-1.4170
+"change, points",rules,code,made-up land: first calibration vs second calibration,-1.6652,-2.6517,-0.8011
+"change, points",rules,insurance_discount,made-up land: first calibration vs second calibration,-1.0428,-1.7455,-0.4316
+"change, points",rules,insurance_discount_6,made-up land: first calibration vs second calibration,-0.2252,-0.4685,0.0269
+"change, points",rules,early_warning,made-up land: first calibration vs second calibration,-1.6991,-2.8412,-0.6402
+"change, points",rules,tourist_alerts,made-up land: first calibration vs second calibration,-0.3511,-0.5636,-0.1608
+"change, points",rules,landlord_requirement,made-up land: first calibration vs second calibration,-0.7876,-1.2965,-0.3493
+best,rules,made-up land,insurance_discount,-29.9095,0.9965,
+best,rules,"made-up land, first calibration",tourist_alerts,1.2054,1.0000,
+best,rules,"made-up land, second calibration",tourist_alerts,0.8543,1.0000,
+order,behavioral_mnl,made-up land,"tau, current vs first calibration",-0.1429,-0.2857,-0.0714
+"change, points",behavioral_mnl,subsidy,made-up land: current vs first calibration,18.1714,15.9666,20.4389
+"change, points",behavioral_mnl,subsidy_landlords,made-up land: current vs first calibration,23.2674,20.7887,25.9310
+"change, points",behavioral_mnl,code,made-up land: current vs first calibration,20.2982,17.1899,23.1780
+"change, points",behavioral_mnl,insurance_discount,made-up land: current vs first calibration,7.0210,4.8819,9.2357
+"change, points",behavioral_mnl,insurance_discount_6,made-up land: current vs first calibration,1.4991,0.4635,3.0094
+"change, points",behavioral_mnl,early_warning,made-up land: current vs first calibration,10.3071,8.4240,12.1367
+"change, points",behavioral_mnl,tourist_alerts,made-up land: current vs first calibration,1.5396,0.9031,2.3173
+"change, points",behavioral_mnl,landlord_requirement,made-up land: current vs first calibration,23.2211,19.2276,27.1433
+order,behavioral_mnl,made-up land,"tau, current vs second calibration",-0.1429,-0.2857,-0.0714
+"change, points",behavioral_mnl,subsidy,made-up land: current vs second calibration,18.0214,15.8681,20.2757
+"change, points",behavioral_mnl,subsidy_landlords,made-up land: current vs second calibration,23.0229,20.5849,25.6638
+"change, points",behavioral_mnl,code,made-up land: current vs second calibration,20.2068,17.1021,23.0614
+"change, points",behavioral_mnl,insurance_discount,made-up land: current vs second calibration,7.0135,4.8794,9.2212
+"change, points",behavioral_mnl,insurance_discount_6,made-up land: current vs second calibration,1.5201,0.4838,3.0212
+"change, points",behavioral_mnl,early_warning,made-up land: current vs second calibration,9.3961,7.6735,11.0852
+"change, points",behavioral_mnl,tourist_alerts,made-up land: current vs second calibration,1.5285,0.8905,2.3069
+"change, points",behavioral_mnl,landlord_requirement,made-up land: current vs second calibration,23.1744,19.2052,27.1222
+order,behavioral_mnl,made-up land,"tau, first calibration vs second calibration",1.0000,1.0000,1.0000
+"change, points",behavioral_mnl,subsidy,made-up land: first calibration vs second calibration,-0.1500,-0.2891,-0.0296
+"change, points",behavioral_mnl,subsidy_landlords,made-up land: first calibration vs second calibration,-0.2444,-0.4466,-0.0549
+"change, points",behavioral_mnl,code,made-up land: first calibration vs second calibration,-0.0915,-0.1761,-0.0094
+"change, points",behavioral_mnl,insurance_discount,made-up land: first calibration vs second calibration,-0.0075,-0.0455,0.0323
+"change, points",behavioral_mnl,insurance_discount_6,made-up land: first calibration vs second calibration,0.0210,0.0070,0.0380
+"change, points",behavioral_mnl,early_warning,made-up land: first calibration vs second calibration,-0.9111,-1.8646,-0.1295
+"change, points",behavioral_mnl,tourist_alerts,made-up land: first calibration vs second calibration,-0.0111,-0.0405,0.0153
+"change, points",behavioral_mnl,landlord_requirement,made-up land: first calibration vs second calibration,-0.0467,-0.1409,0.0561
+best,behavioral_mnl,made-up land,landlord_requirement,-16.9797,0.9575,
+best,behavioral_mnl,"made-up land, first calibration",tourist_alerts,-0.0005,1.0000,
+best,behavioral_mnl,"made-up land, second calibration",tourist_alerts,-0.0116,1.0000,
+order,rules,Jackson,"tau, current vs first calibration",0.5000,0.4286,0.6429
+"change, points",rules,subsidy,Jackson: current vs first calibration,66.6409,62.5335,69.4477
+"change, points",rules,subsidy_landlords,Jackson: current vs first calibration,70.3801,66.1728,73.2725
+"change, points",rules,code,Jackson: current vs first calibration,21.1720,19.5265,22.7150
+"change, points",rules,insurance_discount,Jackson: current vs first calibration,15.5015,13.4403,17.1756
+"change, points",rules,insurance_discount_6,Jackson: current vs first calibration,4.5755,2.8867,5.5995
+"change, points",rules,early_warning,Jackson: current vs first calibration,29.9591,25.5239,33.9549
+"change, points",rules,tourist_alerts,Jackson: current vs first calibration,11.6282,8.4444,14.5613
+"change, points",rules,landlord_requirement,Jackson: current vs first calibration,10.3419,9.4373,11.2646
+order,rules,Jackson,"tau, current vs second calibration",0.5000,0.4286,0.6429
+"change, points",rules,subsidy,Jackson: current vs second calibration,65.9665,61.9459,68.9766
+"change, points",rules,subsidy_landlords,Jackson: current vs second calibration,69.7016,65.4974,72.8587
+"change, points",rules,code,Jackson: current vs second calibration,20.9077,19.2346,22.5922
+"change, points",rules,insurance_discount,Jackson: current vs second calibration,15.2470,13.1019,17.0029
+"change, points",rules,insurance_discount_6,Jackson: current vs second calibration,4.5352,2.8233,5.6019
+"change, points",rules,early_warning,Jackson: current vs second calibration,30.4733,25.9843,34.5114
+"change, points",rules,tourist_alerts,Jackson: current vs second calibration,11.4522,8.2872,14.4174
+"change, points",rules,landlord_requirement,Jackson: current vs second calibration,10.2487,9.3321,11.1973
+order,rules,Jackson,"tau, first calibration vs second calibration",1.0000,1.0000,1.0000
+"change, points",rules,subsidy,Jackson: first calibration vs second calibration,-0.6744,-1.4524,0.0841
+"change, points",rules,subsidy_landlords,Jackson: first calibration vs second calibration,-0.6784,-1.5310,0.1581
+"change, points",rules,code,Jackson: first calibration vs second calibration,-0.2643,-0.5857,0.0785
+"change, points",rules,insurance_discount,Jackson: first calibration vs second calibration,-0.2545,-0.5041,0.0285
+"change, points",rules,insurance_discount_6,Jackson: first calibration vs second calibration,-0.0404,-0.1513,0.0706
+"change, points",rules,early_warning,Jackson: first calibration vs second calibration,0.5142,-0.1494,1.1741
+"change, points",rules,tourist_alerts,Jackson: first calibration vs second calibration,-0.1760,-0.3023,-0.0671
+"change, points",rules,landlord_requirement,Jackson: first calibration vs second calibration,-0.0932,-0.2830,0.0837
+best,rules,Jackson,tourist_alerts,-11.0197,0.9955,
+best,rules,"Jackson, first calibration",tourist_alerts,0.6085,1.0000,
+best,rules,"Jackson, second calibration",tourist_alerts,0.4325,1.0000,
+order,behavioral_mnl,Jackson,"tau, current vs first calibration",0.6429,0.3571,0.9286
+"change, points",behavioral_mnl,subsidy,Jackson: current vs first calibration,12.1188,10.4069,13.5159
+"change, points",behavioral_mnl,subsidy_landlords,Jackson: current vs first calibration,14.8250,12.5975,16.8420
+"change, points",behavioral_mnl,code,Jackson: current vs first calibration,4.3784,3.4897,5.5101
+"change, points",behavioral_mnl,insurance_discount,Jackson: current vs first calibration,0.6983,0.4053,1.0691
+"change, points",behavioral_mnl,insurance_discount_6,Jackson: current vs first calibration,0.1200,0.0796,0.1619
+"change, points",behavioral_mnl,early_warning,Jackson: current vs first calibration,14.8008,7.5859,20.7918
+"change, points",behavioral_mnl,tourist_alerts,Jackson: current vs first calibration,13.4030,8.0006,18.6560
+"change, points",behavioral_mnl,landlord_requirement,Jackson: current vs first calibration,3.9700,2.3247,5.6230
+order,behavioral_mnl,Jackson,"tau, current vs second calibration",0.6429,0.3571,0.9286
+"change, points",behavioral_mnl,subsidy,Jackson: current vs second calibration,11.9333,10.2720,13.2968
+"change, points",behavioral_mnl,subsidy_landlords,Jackson: current vs second calibration,14.6118,12.4423,16.6311
+"change, points",behavioral_mnl,code,Jackson: current vs second calibration,4.3431,3.4608,5.4596
+"change, points",behavioral_mnl,insurance_discount,Jackson: current vs second calibration,0.6920,0.3984,1.0658
+"change, points",behavioral_mnl,insurance_discount_6,Jackson: current vs second calibration,0.1123,0.0729,0.1532
+"change, points",behavioral_mnl,early_warning,Jackson: current vs second calibration,15.2358,8.0419,21.2123
+"change, points",behavioral_mnl,tourist_alerts,Jackson: current vs second calibration,13.4066,8.0052,18.6594
+"change, points",behavioral_mnl,landlord_requirement,Jackson: current vs second calibration,3.9620,2.3585,5.6039
+order,behavioral_mnl,Jackson,"tau, first calibration vs second calibration",1.0000,1.0000,1.0000
+"change, points",behavioral_mnl,subsidy,Jackson: first calibration vs second calibration,-0.1855,-0.3147,-0.0677
+"change, points",behavioral_mnl,subsidy_landlords,Jackson: first calibration vs second calibration,-0.2131,-0.3899,-0.0506
+"change, points",behavioral_mnl,code,Jackson: first calibration vs second calibration,-0.0353,-0.0762,0.0110
+"change, points",behavioral_mnl,insurance_discount,Jackson: first calibration vs second calibration,-0.0063,-0.0210,0.0125
+"change, points",behavioral_mnl,insurance_discount_6,Jackson: first calibration vs second calibration,-0.0077,-0.0204,0.0004
+"change, points",behavioral_mnl,early_warning,Jackson: first calibration vs second calibration,0.4349,-0.1893,1.0192
+"change, points",behavioral_mnl,tourist_alerts,Jackson: first calibration vs second calibration,0.0036,0.0008,0.0072
+"change, points",behavioral_mnl,landlord_requirement,Jackson: first calibration vs second calibration,-0.0081,-0.0702,0.0601
+best,behavioral_mnl,Jackson,tourist_alerts,-13.4493,1.0000,
+best,behavioral_mnl,"Jackson, first calibration",tourist_alerts,-0.0463,1.0000,
+best,behavioral_mnl,"Jackson, second calibration",tourist_alerts,-0.0427,1.0000,
+discount minus code,rules,made-up land,points,-8.7357,-12.1845,-5.2245
+discount minus code,behavioral_mnl,made-up land,points,8.9487,6.2264,11.4611
+discount minus code,rules,Jackson,points,0.4464,-0.8966,2.2583
+discount minus code,behavioral_mnl,Jackson,points,-0.2800,-1.1896,0.8372
+discount minus code,rules,"made-up land, first calibration",points,-8.2931,-9.4533,-7.2178
+discount minus code,behavioral_mnl,"made-up land, first calibration",points,-4.3286,-4.5131,-4.1479
+discount minus code,rules,"Jackson, first calibration",points,-5.2241,-5.8134,-4.6099
+discount minus code,behavioral_mnl,"Jackson, first calibration",points,-3.9601,-4.1248,-3.7972
+discount minus code,rules,"made-up land, second calibration",points,-7.6707,-8.7753,-6.6402
+discount minus code,behavioral_mnl,"made-up land, second calibration",points,-4.2446,-4.4439,-4.0378
+discount minus code,rules,"Jackson, second calibration",points,-5.2143,-5.7579,-4.6503
+discount minus code,behavioral_mnl,"Jackson, second calibration",points,-3.9311,-4.0973,-3.7746

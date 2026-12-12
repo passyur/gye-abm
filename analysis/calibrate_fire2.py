@@ -219,6 +219,31 @@ def settings_of(q: Params, pick: Params) -> list[str]:
     return [s for s, p in named if p == q]
 
 
+def big_and_slow(search: pl.DataFrame) -> dict[str, float | int]:
+    """Can any setting fit Roosevelt's slow days and its big run? Added after the search (plan:
+    Deviations)."""
+    w = search.with_columns((pl.col("grown_ha") / pl.col("observed_ha")).alias("r")).pivot(
+        on="label", index=KEYS, values="r"
+    )
+    slow = w.filter(
+        pl.col("Roosevelt, 24 Sep").is_between(0.5, 2),
+        pl.col("Roosevelt, 25 Sep").is_between(0.5, 2),
+    )
+    togwotee = [c for c in w.columns if c.startswith(("Fish", "Pack"))]
+    model = (w["Roosevelt, 23 Sep"] / w["Roosevelt, 24 Sep"]).to_numpy()  # relative to observed
+    best23 = float(np.max(slow["Roosevelt, 23 Sep"].to_numpy()))
+    return {
+        "settings": w.height,
+        "with 24 and 25 Sep within 2x": slow.height,
+        "best 23 Sep ratio among those": round(best23, 3),
+        "observed 23 Sep growth / 24 Sep": round(3202.75 / 461.0, 2),
+        "median modeled 23/24 growth, relative to observed": round(float(np.median(model)), 3),
+        "with all six Togwotee days within 2x": w.filter(
+            pl.all_horizontal([pl.col(c).is_between(0.5, 2) for c in togwotee])
+        ).height,
+    }
+
+
 # ---- settings for the full model
 
 
@@ -439,6 +464,7 @@ def main(out: Path) -> None:
         json.dumps({"picks": picks, "criteria": crit, "preset_moisture": moisture}, indent=2) + "\n"
     )
     calibrated_yaml(picks["C"], moisture, CAL2)
+    (out / "big_and_slow.json").write_text(json.dumps(big_and_slow(search), indent=2) + "\n")
     ign = single_ignitions()
     ign.write_csv(out / "single_ignitions.csv", float_precision=3)
     figure(test, base, out / "calibration2.png")

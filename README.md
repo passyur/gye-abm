@@ -20,6 +20,7 @@ decision backends. Built to `SPEC.md` (Dec 7, 2026), milestones M0–M8.
 | Jackson follow-ups | done | Exploratory, plans written before the runs: Teton County's people (6,912 runs) and Jackson's real land and household survey (4,608 runs). [Teton](#follow-up-teton-countys-people), [Jackson](#follow-up-jacksons-real-land) |
 | Fire spread vs a real fire | done | The 2018 Roosevelt Fire's run into Hoback Ranches, plan written before the runs. **The model's fire spreads far too fast and too evenly:** [check](#check-fire-spread-against-the-roosevelt-fire) |
 | Fire calibration | done, partly | Nine days of three real fires, plan written before the runs. Cuts the overshoot from about 50x to 2-3x on typical days, but misses the one big run and places fire no better than a direction-blind guess. With it, fire in the Jackson comparison almost never reaches a home: [calibration](#calibration-fire-spread-fitted-to-three-real-fires). Opt-in: `configs/fire/calibrated.yaml` |
+| Second fire calibration | done, fails 3 of 4 tests | Adds burn time, dryness and wind-driven speed. Still cannot get both the slow days and the big run; no setting in its grid does, and the weather inputs were the same on the big day and the next. Fire in the Jackson comparison still almost never reaches a home: [second calibration](#second-calibration-burn-time-dryness-and-wind-driven-speed). Opt-in: `configs/fire/calibrated2.yaml` |
 
 The backend-swap identity test already exists (`tests/test_model.py`): (a) rules vs
 random backends share landscape, population, ignitions, wind, presence and tourists;
@@ -63,6 +64,7 @@ make jackson              # the same policies on Jackson's land (~2 h on 14 core
 uv run python fit/prepare_roosevelt.py && uv run python analysis/roosevelt.py   # fire spread against a real fire (~30 s) -> analysis/figures/roosevelt/
 make fires && make calibrate  # fit fire spread to nine days of three real fires (~5 min) -> configs/fire/calibrated.yaml
 make jackson-cal          # the Jackson comparison with calibrated fire (~1 h) -> analysis/figures/jackson_calibrated/
+make calibrate2 && make jackson-cal2  # second calibration (~2 h) and its Jackson rerun (~1 h)
 uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
@@ -752,6 +754,60 @@ place of a fixed number of steps. Those are changes to the fire model, not just 
 fast days would also help; the only one here is 23 September. **Limits:** nine days of three fires;
 airport weather 30-45 km away; firefighting is not modeled, so the fitted spread includes its effect.
 
+### Second calibration: burn time, dryness and wind-driven speed
+
+The first calibration suggested that spread barely answered to weather. So the fire model gained an
+option (`fire.spread_rate_per_ms`, off by default) that lets top speed rise with wind. The second
+calibration fitted it together with the moisture at which spread stops and how long a cell burns.
+There were 1,344 settings, on the same nine days and folds, with four pass marks fixed beforehand
+([`analysis/plan_fire_calibration2.md`](analysis/plan_fire_calibration2.md)). One change was made
+before the search and is recorded in the plan. Spot checks showed that fires starting at night went
+out by morning when cells burned for only 5-20 minutes, so burn time was added to the grid.
+
+![Second calibration](analysis/figures/fire_calibration2/calibration2.png)
+
+- **It fails three of the four tests.** Fitted on Roosevelt, the typical Togwotee day comes out 7
+  times too big (pass: 2). Fitted on Togwotee, Roosevelt's 23 September run comes out at 3% (pass: a
+  third). Placement trails the direction-blind guess in both folds (0.13 and 0.15 against 0.16 and
+  0.23). The folds now agree within one grid step on every setting.
+- **Wind-driven speed is not what was missing.** Neither fold uses much of it (0.15 and 0), and the
+  loss barely changes across it, probably because these fires mostly crept and rarely reached the
+  top speed.
+- **Burn time matters more than speed.** Longer burning keeps a fire alive overnight, and with it
+  the model can grow a big fire. Fold A and the final pick burn 4 times longer than the base settings;
+  fold B keeps the base.
+- **No setting gets both kinds of day.** Observed, 23 September grew 6.9 times as much as
+  24 September. In the median setting the model grows the 23rd *less*, because that day starts before
+  dawn and is shorter. Of the 34 settings that get 24 and 25 September within a factor of 2, the best
+  gets 16% of the 23rd
+  ([`big_and_slow.json`](analysis/figures/fire_calibration2/big_and_slow.json)). Pinedale's airport weather, 45 km away, was nearly the same on both days
+  (afternoon wind 8.6 against 7.5 m/s, fuel moisture 3.2% against 3.4%). Whatever drove the run is
+  not in the inputs.
+- **Fires from one cell still mostly die.** With the final settings (`configs/fire/calibrated2.yaml`),
+  about a third of single-cell ignitions grow past 1 ha in 12 hours, under any weather preset
+  ([`single_ignitions.csv`](analysis/figures/fire_calibration2/single_ignitions.csv)). Strong
+  directional spread (`wind_c2` 0.4) makes a young fire a narrow tongue that goes out easily.
+
+**The Jackson comparison with the second calibration** (`make jackson-cal2`; same 32 seeds,
+policies and backends; 2,304 runs):
+
+![Policy effects with three fire settings](analysis/figures/jackson_calibrated2/jackson_calibrated2.png)
+
+- **Nothing changes from the first calibration.** Fires burn 23-40 cells (6-10 ha) a year. A home
+  was lost in 28 of 2,304 runs, one home in ten years each time, and nobody was harmed. Every policy
+  again costs more than it saves (about 0% to +81%). The order of policies matches the first
+  calibration's exactly (Kendall's tau 1.00 in all four cases).
+
+**Where this leaves the fire model.** Two calibrations bracket the problem. The base settings make
+every fire a blow-up. Settings fitted to real days make nearly every fire a creeper that never
+reaches town. Losses in places like Jackson come from rare runs like 23 September, and those runs are
+not in this model's inputs: the weather it sees was the same the next day. Getting them needs
+either the drivers of a blow-up the model does not see (local wind, fuel dryness over weeks, the
+shape of the fire front), or blow-up days drawn from the record. One option is a rare-run event whose
+frequency and size come from regional fire history. Either way it is a change of approach, not of
+settings. **Until then, policy rankings from this model should not be read as findings about fire
+risk.**
+
 ### What this means for real data
 
 - **Ask about money.** Whether subsidies beat mandates turns on how people respond to cost, subsidy and
@@ -759,8 +815,9 @@ airport weather 30-45 km away; firefighting is not modeled, so the fitted spread
 - **Get the fire right before the people.** On Jackson's real land the fire problem shrinks by an order
   of magnitude and most policy effects go with it, and the Roosevelt Fire check shows the model's fire
   spreads about ten times too far in a day. Calibrating on three fires cut that to two or three times on
-  typical days, but the model cannot tell a quiet day from a blow-up, so its fire model needs to answer
-  to wind and dryness before its settings can be fitted well.
+  typical days, but the model cannot tell a quiet day from a blow-up. A second calibration with burn
+  time, dryness and wind-driven speed did no better, because the weather inputs were the same on the
+  blow-up day and the day after. Blow-ups need their own treatment before fire risk can be ranked.
 - **Find out how many tourists get warnings.** With the number of tourists, it decides whether alerts are
   the best policy here. Teton County publishes the second; no figure was found for the first.
 
@@ -1006,6 +1063,10 @@ Added for Teton County:
     raises `wind_c2` to 0.4 and sets one CA step per tick; the base defaults stay as they were, so earlier
     results reproduce. It is fitted with hourly airport weather, while model events hold a weather preset
     for up to 12 hours.
+70. **Wind-driven speed is opt-in too** (`fire.spread_rate_per_ms`, unset in the base). The second
+    calibration (`configs/fire/calibrated2.yaml`) also sets fuel moisture for the weather presets
+    from quantiles of the nine days' hourly moisture (extreme 3.3%, dry 4.6%, normal 7.6%), in place
+    of the placeholder 7 / 12 / 17%.
 
 ## Observations from the rule baseline
 

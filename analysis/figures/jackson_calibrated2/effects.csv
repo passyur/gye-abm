@@ -1,0 +1,97 @@
+setup,backend,policy,effect_pct,ci_lo,ci_hi,rank
+made-up land,rules,subsidy,-19.3242,-23.9673,-14.4943,5
+made-up land,rules,subsidy_landlords,-19.4229,-24.0328,-14.7085,4
+made-up land,rules,code,-21.1738,-25.9910,-16.1777,3
+made-up land,rules,insurance_discount,-29.9095,-36.1469,-23.7955,1
+made-up land,rules,insurance_discount_6,-6.4382,-8.5575,-4.4304,8
+made-up land,rules,early_warning,-11.5164,-14.1497,-8.9460,6
+made-up land,rules,tourist_alerts,-11.3150,-13.0435,-9.5922,7
+made-up land,rules,landlord_requirement,-25.8310,-31.1314,-20.3884,2
+made-up land,behavioral_mnl,subsidy,-4.2413,-6.4637,-2.0785,5
+made-up land,behavioral_mnl,subsidy_landlords,-5.0449,-7.7258,-2.5242,4
+made-up land,behavioral_mnl,code,-14.9621,-17.7895,-11.9389,2
+made-up land,behavioral_mnl,insurance_discount,-6.0135,-8.2211,-3.9307,3
+made-up land,behavioral_mnl,insurance_discount_6,-1.3264,-2.8322,-0.3024,7
+made-up land,behavioral_mnl,early_warning,-0.2831,-1.2944,0.6002,8
+made-up land,behavioral_mnl,tourist_alerts,-1.5401,-2.3259,-0.9044,6
+made-up land,behavioral_mnl,landlord_requirement,-16.9797,-20.9598,-13.0037,1
+Jackson,rules,subsidy,10.4752,7.6376,15.3013,7
+Jackson,rules,subsidy_landlords,10.8253,7.8729,15.7921,8
+Jackson,rules,code,1.0026,0.0012,2.1944,4
+Jackson,rules,insurance_discount,1.4490,0.0950,3.5675,6
+Jackson,rules,insurance_discount_6,1.0152,0.2449,2.6147,5
+Jackson,rules,early_warning,-5.3447,-8.9050,-1.1681,2
+Jackson,rules,tourist_alerts,-11.0197,-13.9587,-7.8935,1
+Jackson,rules,landlord_requirement,0.1887,-0.3798,0.8119,3
+Jackson,behavioral_mnl,subsidy,5.8958,4.5657,7.5327,7
+Jackson,behavioral_mnl,subsidy_landlords,6.3809,4.4021,8.6395,8
+Jackson,behavioral_mnl,code,0.2142,-0.8376,1.0477,6
+Jackson,behavioral_mnl,insurance_discount,-0.0658,-0.4074,0.2182,3
+Jackson,behavioral_mnl,insurance_discount_6,0.0446,0.0257,0.0711,4
+Jackson,behavioral_mnl,early_warning,-0.6205,-6.5735,6.5671,2
+Jackson,behavioral_mnl,tourist_alerts,-13.4493,-18.6951,-8.0352,1
+Jackson,behavioral_mnl,landlord_requirement,0.1931,-1.3922,1.7281,5
+"made-up land, first calibration",rules,subsidy,69.3305,65.6756,73.4105,7
+"made-up land, first calibration",rules,subsidy_landlords,77.0759,73.1709,81.4981,8
+"made-up land, first calibration",rules,code,35.7806,32.6814,39.2629,5
+"made-up land, first calibration",rules,insurance_discount,27.4875,25.1973,30.0403,4
+"made-up land, first calibration",rules,insurance_discount_6,8.4442,7.6843,9.2152,2
+"made-up land, first calibration",rules,early_warning,37.2541,34.7967,40.0943,6
+"made-up land, first calibration",rules,tourist_alerts,1.2054,0.9844,1.4364,1
+"made-up land, first calibration",rules,landlord_requirement,19.7199,18.2978,21.2053,3
+"made-up land, first calibration",behavioral_mnl,subsidy,13.9301,13.4055,14.4265,7
+"made-up land, first calibration",behavioral_mnl,subsidy_landlords,18.2224,17.6734,18.7797,8
+"made-up land, first calibration",behavioral_mnl,code,5.3361,5.1127,5.5891,4
+"made-up land, first calibration",behavioral_mnl,insurance_discount,1.0075,0.8647,1.1543,3
+"made-up land, first calibration",behavioral_mnl,insurance_discount_6,0.1727,0.1232,0.2294,2
+"made-up land, first calibration",behavioral_mnl,early_warning,10.0240,8.0852,12.0777,6
+"made-up land, first calibration",behavioral_mnl,tourist_alerts,-0.0005,-0.0370,0.0340,1
+"made-up land, first calibration",behavioral_mnl,landlord_requirement,6.2414,5.9377,6.5374,5
+"Jackson, first calibration",rules,subsidy,77.1161,74.9112,79.3487,7
+"Jackson, first calibration",rules,subsidy_landlords,81.2054,78.8577,83.6397,8
+"Jackson, first calibration",rules,code,22.1746,20.9815,23.4116,5
+"Jackson, first calibration",rules,insurance_discount,16.9505,15.9044,18.0565,4
+"Jackson, first calibration",rules,insurance_discount_6,5.5907,5.1446,6.0669,2
+"Jackson, first calibration",rules,early_warning,24.6144,23.3158,25.8020,6
+"Jackson, first calibration",rules,tourist_alerts,0.6085,0.4525,0.7836,1
+"Jackson, first calibration",rules,landlord_requirement,10.5305,9.6469,11.4001,3
+"Jackson, first calibration",behavioral_mnl,subsidy,18.0145,17.3362,18.6950,7
+"Jackson, first calibration",behavioral_mnl,subsidy_landlords,21.2059,20.5376,21.8757,8
+"Jackson, first calibration",behavioral_mnl,code,4.5926,4.3942,4.7869,5
+"Jackson, first calibration",behavioral_mnl,insurance_discount,0.6325,0.5111,0.7530,3
+"Jackson, first calibration",behavioral_mnl,insurance_discount_6,0.1646,0.1141,0.2174,2
+"Jackson, first calibration",behavioral_mnl,early_warning,14.1803,12.6087,15.7888,6
+"Jackson, first calibration",behavioral_mnl,tourist_alerts,-0.0463,-0.1340,-0.0004,1
+"Jackson, first calibration",behavioral_mnl,landlord_requirement,4.1631,3.8217,4.4823,4
+"made-up land, second calibration",rules,subsidy,66.7911,62.7703,71.2119,7
+"made-up land, second calibration",rules,subsidy_landlords,74.1995,69.8418,79.0664,8
+"made-up land, second calibration",rules,code,34.1154,30.8936,37.5758,5
+"made-up land, second calibration",rules,insurance_discount,26.4447,23.9980,29.0186,4
+"made-up land, second calibration",rules,insurance_discount_6,8.2189,7.3533,9.0991,2
+"made-up land, second calibration",rules,early_warning,35.5551,32.7811,38.5394,6
+"made-up land, second calibration",rules,tourist_alerts,0.8543,0.6832,1.0363,1
+"made-up land, second calibration",rules,landlord_requirement,18.9322,17.3635,20.5865,3
+"made-up land, second calibration",behavioral_mnl,subsidy,13.7801,13.2833,14.2268,7
+"made-up land, second calibration",behavioral_mnl,subsidy_landlords,17.9780,17.4588,18.4895,8
+"made-up land, second calibration",behavioral_mnl,code,5.2446,5.0152,5.4894,4
+"made-up land, second calibration",behavioral_mnl,insurance_discount,1.0000,0.8700,1.1301,3
+"made-up land, second calibration",behavioral_mnl,insurance_discount_6,0.1937,0.1390,0.2541,2
+"made-up land, second calibration",behavioral_mnl,early_warning,9.1130,7.3051,10.9727,6
+"made-up land, second calibration",behavioral_mnl,tourist_alerts,-0.0116,-0.0404,0.0135,1
+"made-up land, second calibration",behavioral_mnl,landlord_requirement,6.1947,5.8665,6.5103,5
+"Jackson, second calibration",rules,subsidy,76.4417,73.7876,78.9831,7
+"Jackson, second calibration",rules,subsidy_landlords,80.5270,77.6955,83.3087,8
+"Jackson, second calibration",rules,code,21.9103,20.6565,23.1989,5
+"Jackson, second calibration",rules,insurance_discount,16.6960,15.5259,17.8821,4
+"Jackson, second calibration",rules,insurance_discount_6,5.5504,5.0464,6.0713,2
+"Jackson, second calibration",rules,early_warning,25.1286,23.7057,26.5206,6
+"Jackson, second calibration",rules,tourist_alerts,0.4325,0.2910,0.5920,1
+"Jackson, second calibration",rules,landlord_requirement,10.4374,9.5301,11.3305,3
+"Jackson, second calibration",behavioral_mnl,subsidy,17.8290,17.1185,18.5601,7
+"Jackson, second calibration",behavioral_mnl,subsidy_landlords,20.9928,20.2837,21.7388,8
+"Jackson, second calibration",behavioral_mnl,code,4.5573,4.3630,4.7525,5
+"Jackson, second calibration",behavioral_mnl,insurance_discount,0.6262,0.5027,0.7494,3
+"Jackson, second calibration",behavioral_mnl,insurance_discount_6,0.1569,0.1071,0.2086,2
+"Jackson, second calibration",behavioral_mnl,early_warning,14.6153,12.9065,16.2155,6
+"Jackson, second calibration",behavioral_mnl,tourist_alerts,-0.0427,-0.1280,0.0011,1
+"Jackson, second calibration",behavioral_mnl,landlord_requirement,4.1550,3.8431,4.4640,4

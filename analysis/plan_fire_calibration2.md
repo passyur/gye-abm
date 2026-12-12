@@ -78,3 +78,8 @@ order of policies against both earlier runs.
   Burning 4-48 times longer kept them alive and let the model produce a big run, but then needed
   lower spread scales. So `burn` was added and `p_scale` moved from 0.2-1.5 to 0.1-1.0. This was
   decided from those spot checks, not from the search.
+- Otherwise run and analysed as planned: the calibration on commit `3889440`, the Jackson rerun on
+  `59bbe96` (a clean tree in every manifest). Added a figure for each.
+- Added after seeing the results: the figure's note that the first calibration's settings were
+  fitted on all nine days, so they are not out of sample in it; and a check of whether any setting
+  in the grid fits both Roosevelt's slow days and its big run (none does), reported in the README.

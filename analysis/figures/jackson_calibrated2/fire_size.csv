@@ -1,0 +1,13 @@
+setup,weather,cells_burned_per_year,most_homes_lost_per_year
+Jackson,dry,1227.2,3.0
+Jackson,extreme,1652.4,10.1
+"Jackson, first calibration",dry,14.1,0.0
+"Jackson, first calibration",extreme,19.5,0.0
+"Jackson, second calibration",dry,27.0,0.1
+"Jackson, second calibration",extreme,23.0,0.1
+made-up land,dry,3395.8,44.4
+made-up land,extreme,4097.1,64.4
+"made-up land, first calibration",dry,17.7,0.0
+"made-up land, first calibration",extreme,31.9,0.1
+"made-up land, second calibration",dry,39.6,0.1
+"made-up land, second calibration",extreme,36.3,0.0
