@@ -37,3 +37,14 @@ smaller too (170-1,200 ha in a spot check).
 
 - Grid names are `jackson_runs_q10`, `q30` and `q100` (q in hundredths): grid names cannot contain
   a dot. The first launch failed on this before running anything.
+- **The first sweep was discarded.** Under runs almost all harm was people caught at once: in a
+  probe of four seeds at q = 1, 98 of 101 people caught were caught in the first step, standing at
+  the edge of the established fire when it appeared around them. A real run starts from a fire that
+  has burned for hours, so the people near it have gone. Run events now clear everyone within
+  `event.run_cleared_cells` (placeholder 6, the flame radius) of the start patch before the run
+  (commit after `533876d`; test in `tests/test_runs.py`). With it the same probe catches 0 in the
+  first step and 2 in all. The three grids were rerun with the same names and seeds; q = 0 is
+  unaffected. Policy effects on social cost were the result read from the first sweep; nothing
+  else was looked at besides the harm breakdown that showed the problem.
+- The analysis script is `analysis/run_sweep.py` (`make run-sweep` runs it after the grids). It
+  also reports no-policy fire size and losses per q (`fire_size.csv`).

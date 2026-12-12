@@ -195,6 +195,12 @@ class EventConfig(_Base):
     run_start_radius_cells: int = Field(
         8, ge=1, description=PH + "Radius of the established fire a run starts from (cells)."
     )
+    run_cleared_cells: int = Field(
+        6,
+        ge=0,
+        description=PH + "People within this many cells of a run's established fire have left "
+        "before the run starts: the fire has been burning for hours.",
+    )
     decide_only_when_aware: bool = Field(
         True,
         description="Agents with no cue at all (no smoke, warning or evacuating neighbours) "

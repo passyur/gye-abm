@@ -193,6 +193,7 @@ class GYEModel(mesa.Model):
         self._event_costs: list[dict[str, Any]] = []  # per household, last event
         self._worry_before: list[float] = []  # per household, going into the last event
         self._run_start_cells = 0  # cells of the established fire a run event starts from
+        self._run_cleared = 0  # people gone before a run starts
         self._ctx_cache: dict[tuple[str, int], PolicyContext] = {}
         self.ledger = YearLedger()
         self.reward = RewardLedger(cfg.reward)
@@ -684,6 +685,14 @@ class GYEModel(mesa.Model):
                 is_here = u < (a.attrs.share_present or 0.0)
             a.reset_event(is_here)
             a.ev.prepared = a.go_bag
+        self._run_cleared = 0
+        if run:  # an established fire has been burning for hours: those close by have gone
+            near = radius + ec.run_cleared_cells
+            for a in agents:
+                (r, c) = a.location
+                if a.ev.present and np.hypot(r - ign[0], c - ign[1]) <= near:
+                    a.ev.present = False
+                    self._run_cleared += 1
         present = np.array([a.ev.present for a in agents])
         self.traces.append(
             EventTrace(y, e, ign, state.wind_dir_deg, tuple(a.slot for a in agents if a.ev.present))
@@ -907,6 +916,7 @@ class GYEModel(mesa.Model):
             "fire_active_at_end": bool(state.active),
             "cells_burned": int(burned.sum()),
             "run_start_cells": self._run_start_cells,
+            "run_cleared": self._run_cleared,
             "structures_destroyed": int(hit.sum()),
             "first_warning_tick": first,
             "clearance_minutes": (clearance_tick - first) * tm

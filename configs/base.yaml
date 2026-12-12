@@ -160,6 +160,8 @@ event:
   run_probability: {}
   # [PLACEHOLDER] Radius of the established fire a run starts from (cells).
   run_start_radius_cells: 8
+  # [PLACEHOLDER] People within this many cells of a run's established fire have left before the run starts: the fire has been burning for hours.
+  run_cleared_cells: 6
   # Agents with no cue at all (no smoke, warning or evacuating neighbours) skip event decisions and stay put. Applies identically to every backend.
   decide_only_when_aware: true
   # [PLACEHOLDER] Smoke visible within r cells.

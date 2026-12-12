@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 from gye_abm.config import FireConfig, load_config
@@ -12,7 +14,7 @@ from tests.conftest import small_config
 ONE = ["weather=dry", "event.ignitions_per_season=1", "time.years=3"]
 
 
-def _events(*over: str) -> list[dict[str, object]]:
+def _events(*over: str) -> list[dict[str, Any]]:
     m = GYEModel(small_config(*ONE, *over))
     m.run()
     return list(m.recorder.events)
@@ -59,7 +61,7 @@ def test_no_runs_by_default_and_every_event_a_run_at_probability_one() -> None:
     base = _events()
     assert all(e["run_start_cells"] == 0 for e in base)
     runs = _events("event.run_probability={dry: 1.0}", "event.run_start_radius_cells=4")
-    assert all(int(e["run_start_cells"]) > 0 for e in runs)  # type: ignore[call-overload]
+    assert all(int(e["run_start_cells"]) > 0 for e in runs)
     # the run draw has its own stream: same ignitions and winds
     for a, b in zip(base, runs, strict=True):
         assert (a["ignition_r"], a["ignition_c"], a["wind_dir_deg"]) == (
@@ -77,7 +79,18 @@ def test_runs_only_in_their_preset_and_burn_more() -> None:
         "event.run_start_radius_cells=4",
         "fire.run.burn_scale=4",
     )
-    assert sum(int(e["cells_burned"]) for e in fast) > sum(  # type: ignore[call-overload]
-        int(e["cells_burned"])
-        for e in other  # type: ignore[call-overload]
+    assert sum(int(e["cells_burned"]) for e in fast) > sum(int(e["cells_burned"]) for e in other)
+
+
+def test_people_near_the_established_fire_have_left_before_a_run() -> None:
+    base = _events()
+    assert all(e["run_cleared"] == 0 for e in base)
+    runs = _events("event.run_probability={dry: 1.0}", "event.run_start_radius_cells=4")
+    everyone = _events(
+        "event.run_probability={dry: 1.0}",
+        "event.run_start_radius_cells=4",
+        "event.run_cleared_cells=100000",
     )
+    assert sum(int(e["run_cleared"]) for e in everyone) > sum(int(e["run_cleared"]) for e in runs)
+    caught = [k for k in everyone[0] if k.startswith("caught_")]
+    assert caught and all(int(e[k]) == 0 for e in everyone for k in caught)
