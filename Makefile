@@ -1,4 +1,4 @@
-.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal calibrate2 jackson-cal2 run-sweep fire-history fit-runs blowups clean
+.PHONY: install test test-slow lint typecheck check config schema noop gif run sanity planted facts fit fit-premium recovery llm-demo train-rl rl-eval train-human scorecard human-tradeoff scorecard-figure experiments pilot figures train-rerun experiments-rerun figures-rerun reach tourists teton map jackson fires calibrate jackson-cal calibrate2 jackson-cal2 run-sweep fire-history fit-runs blowups clean
 
 install:
 	uv sync
@@ -86,6 +86,10 @@ human-tradeoff:
 # Cross-paradigm scorecard: every backend on the same axes, seeds and world (cached cells).
 scorecard:
 	uv run python analysis/scorecard.py -c configs/scorecard/default.yaml
+
+# The scorecard as a figure, with its tables copied where git keeps them.
+scorecard-figure:
+	uv run python analysis/scorecard_figure.py
 
 # M8: every raw output the analysis needs (hours; resumes where it stopped). On a cluster use
 # hpc/grid.slurm. LLM probes are separate: they need `ollama serve` and qwen3:4b.

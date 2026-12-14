@@ -49,6 +49,7 @@ make rl-eval              # M7 acceptance -> runs/rl_eval/
 make train-human          # rl_human: 4 penalty strengths x 3 training seeds -> models/rl/rl_human_k*/ (several hours)
 make human-tradeoff       # what acting like people costs (after the scorecard) -> runs/scorecard/human_tradeoff.png
 make scorecard            # every backend on the same axes -> runs/scorecard/scorecard.md
+make scorecard-figure     # the scorecard as a figure (after both above) -> analysis/figures/scorecard/
 uv run python analysis/scorecard.py --skip-family llm   # all but the LLM (~3 min)
 make pilot                # M8: seeds per cell and cost, blind to which policy wins (~10 min)
 make experiments          # M8: the three grids and the non-LLM probes (~70 min on 14 cores; resumes where it stopped)
@@ -275,6 +276,16 @@ with the same seeds and world:
 Each backend on each seed is a cached cell, so the LLM can run in pieces or on
 HPC and the table fills in as cells arrive.
 
+![Each decision model's outcomes against how human-like it is](analysis/figures/scorecard/scorecard.png)
+
+Each model's reward (x) against how well it reproduces the survey's people (left) and the
+policy effects (right). Nothing reaches the top right: the models that act like the survey's
+people leave reward on the table, and plain RL earns the most while answering the survey and
+the policies only a little better than random. Human-like RL traces the path between them, and from
+a $1,000 penalty up it sits near the behavioral model on both panels while closing 65-72%
+of the gap. Tables: [`analysis/figures/scorecard/`](analysis/figures/scorecard/)
+(`make scorecard-figure`).
+
 | Backend | Facts | Signs | Policy effects | Reward / hh-yr | Gap closed | Homes lost / yr | Harm / yr | ms / decision | Sample |
 |---|---|---|---|---|---|---|---|---|---|
 | truth | 6/6 | 28/28 | – | – | – | – | – | – | 3×1200 resp. |
@@ -356,6 +367,8 @@ reward minus λ × KL(policy ‖ behavioral model). λ is in dollars per nat per
 
 Results (`make human-tradeoff`; means over three training seeds; reward on 30 paired
 world seeds × 10 years; survey on truth seed 0, the population it was trained to imitate):
+
+![Human-regularised RL by penalty strength](analysis/figures/scorecard/human_tradeoff.png)
 
 | policy | reward / hh-yr | gap closed | facts | signs | JSD fire choice | delay error (min) | policy effects | harm / yr | homes lost / yr |
 |---|---|---|---|---|---|---|---|---|---|

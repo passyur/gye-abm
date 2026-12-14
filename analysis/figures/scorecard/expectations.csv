@@ -1,0 +1,191 @@
+policy,metric,expected,mean_diff,ci_lo,ci_hi,n_pairs,share_right_sign,pass,note,backend,family
+subsidy,ds_share_mean,up,0.04906250000000002,0.03375,0.06510677083333338,8,1.0,true,more mitigation,rules,rules
+subsidy,ds_share_mean_low_income,up,0.06481399149173671,0.053505792937133936,0.07859125673866647,8,1.0,true,especially at low income,rules,rules
+code,ds_share_mean_homeowner,up,0.07020833333333333,0.05937500000000001,0.08250000000000005,8,1.0,true,higher floor,rules,rules
+code,owner_minus_renter_ds,up,0.06895833333333334,0.05395833333333338,0.08479166666666671,8,1.0,true,less effect on renters (owner-renter gap widens),rules,rules
+insurance_discount,ds_share_mean_insured_owner,up,0.10173855914752089,0.07908415431862377,0.12516262156140315,8,1.0,true,more mitigation by insured owners,rules,rules
+early_warning,timely_share,up,0.03185862475769617,0.01828354468655177,0.04486616446612453,8,0.875,true,earlier departures,rules,rules
+early_warning,harm_proxy,down,-4.5,-7.875,-1.625,8,0.75,true,fewer agents trapped,rules,rules
+tourist_alerts,timely_share_tourist,up,0.07579721576959389,0.05390764682618178,0.1022412635045827,8,1.0,true,tourists leave in time more often,rules,rules
+tourist_alerts,resident_minus_tourist_timely,down,-0.07653677873915399,-0.10601658573162503,-0.05211827612928714,8,1.0,true,tourist response closes in on residents',rules,rules
+landlord_requirement,ds_share_mean_renter,up,0.3691666666666667,0.32248958333333333,0.41874999999999996,8,1.0,true,closes the renter exposure gap,rules,rules
+subsidy,ds_share_mean,up,0.0,0.0,0.0,8,0.0,false,more mitigation,random,random
+subsidy,ds_share_mean_low_income,up,0.0,0.0,0.0,8,0.0,false,especially at low income,random,random
+code,ds_share_mean_homeowner,up,0.053958333333333344,0.04791666666666665,0.06020833333333338,8,1.0,true,higher floor,random,random
+code,owner_minus_renter_ds,up,0.053958333333333344,0.047916666666666656,0.060208333333333364,8,1.0,true,less effect on renters (owner-renter gap widens),random,random
+insurance_discount,ds_share_mean_insured_owner,up,0.0,0.0,0.0,8,0.0,false,more mitigation by insured owners,random,random
+early_warning,timely_share,up,-0.001490358560494301,-0.004453144894321345,0.0004930966469428033,8,0.125,false,earlier departures,random,random
+early_warning,harm_proxy,down,0.375,0.0,0.878124999999983,8,0.0,false,fewer agents trapped,random,random
+tourist_alerts,timely_share_tourist,up,-0.003879478322314875,-0.010813681213810648,0.0013661202185792365,8,0.25,false,tourists leave in time more often,random,random
+tourist_alerts,resident_minus_tourist_timely,down,0.003879478322314875,-0.0013661202185792365,0.010813681213810638,8,0.25,false,tourist response closes in on residents',random,random
+landlord_requirement,ds_share_mean_renter,up,0.3570833333333334,0.32291666666666674,0.3912500000000001,8,1.0,true,closes the renter exposure gap,random,random
+subsidy,ds_share_mean,up,0.014479166666666654,0.010625000000000037,0.017812499999999967,8,1.0,true,more mitigation,behavioral_mnl,behavioral
+subsidy,ds_share_mean_low_income,up,0.029041599159560408,0.015897610457187822,0.04115327718924206,8,1.0,true,especially at low income,behavioral_mnl,behavioral
+code,ds_share_mean_homeowner,up,0.09416666666666666,0.08270833333333334,0.10520833333333333,8,1.0,true,higher floor,behavioral_mnl,behavioral
+code,owner_minus_renter_ds,up,0.07333333333333336,0.06520833333333337,0.08375520833333336,8,1.0,true,less effect on renters (owner-renter gap widens),behavioral_mnl,behavioral
+insurance_discount,ds_share_mean_insured_owner,up,0.005144142644877933,0.0038060988499437932,0.006797676305247899,8,1.0,true,more mitigation by insured owners,behavioral_mnl,behavioral
+early_warning,timely_share,up,0.010012123079790547,0.004817520186427643,0.01509298839853544,8,0.875,true,earlier departures,behavioral_mnl,behavioral
+early_warning,harm_proxy,down,-0.375,-0.875,0.0,8,0.25,true,fewer agents trapped,behavioral_mnl,behavioral
+tourist_alerts,timely_share_tourist,up,0.03353311145306623,0.01604665593658207,0.05085382632367997,8,0.75,true,tourists leave in time more often,behavioral_mnl,behavioral
+tourist_alerts,resident_minus_tourist_timely,down,-0.03353311145306623,-0.05085382632367999,-0.01604665593658207,8,0.75,true,tourist response closes in on residents',behavioral_mnl,behavioral
+landlord_requirement,ds_share_mean_renter,up,0.4091666666666667,0.3733333333333333,0.4454166666666667,8,1.0,true,closes the renter exposure gap,behavioral_mnl,behavioral
+subsidy,ds_share_mean,up,0.016041666666666704,0.010520833333333382,0.022085937500000024,8,1.0,true,more mitigation,behavioral_gbt,behavioral
+subsidy,ds_share_mean_low_income,up,0.024168896011737592,0.012025385000925579,0.037273443858571564,8,1.0,true,especially at low income,behavioral_gbt,behavioral
+code,ds_share_mean_homeowner,up,0.09291666666666666,0.08124999999999998,0.10458333333333332,8,1.0,true,higher floor,behavioral_gbt,behavioral
+code,owner_minus_renter_ds,up,0.07791666666666665,0.06145833333333331,0.09313020833333333,8,1.0,true,less effect on renters (owner-renter gap widens),behavioral_gbt,behavioral
+insurance_discount,ds_share_mean_insured_owner,up,0.005137353452169424,0.0036783677454260066,0.006836804376013994,8,1.0,true,more mitigation by insured owners,behavioral_gbt,behavioral
+early_warning,timely_share,up,0.004901953815941745,0.0017026309099133444,0.009263962272856044,8,0.75,true,earlier departures,behavioral_gbt,behavioral
+early_warning,harm_proxy,down,-0.125,-0.75,0.375,8,0.125,true,fewer agents trapped,behavioral_gbt,behavioral
+tourist_alerts,timely_share_tourist,up,0.024229158144814286,0.009808229610525507,0.03838569562459142,8,0.75,true,tourists leave in time more often,behavioral_gbt,behavioral
+tourist_alerts,resident_minus_tourist_timely,down,-0.024229158144814286,-0.03838569562459145,-0.009808229610525507,8,0.75,true,tourist response closes in on residents',behavioral_gbt,behavioral
+landlord_requirement,ds_share_mean_renter,up,0.40375000000000005,0.36373958333333334,0.45166666666666666,8,1.0,true,closes the renter exposure gap,behavioral_gbt,behavioral
+subsidy,ds_share_mean,up,-0.00010416666666666907,-0.0003125000000000072,0.0,8,0.0,false,more mitigation,rl_s0,rl
+subsidy,ds_share_mean_low_income,up,0.0,0.0,0.0,8,0.0,false,especially at low income,rl_s0,rl
+code,ds_share_mean_homeowner,up,0.0006249999999999867,0.00020833333333332427,0.0012499999999999595,8,0.375,true,higher floor,rl_s0,rl
+code,owner_minus_renter_ds,up,0.0006249999999999867,0.00020833333333332427,0.0012499999999999595,8,0.375,true,less effect on renters (owner-renter gap widens),rl_s0,rl
+insurance_discount,ds_share_mean_insured_owner,up,-0.005338199609032979,-0.010507601965935386,-0.0013548180214847105,8,0.0,false,more mitigation by insured owners,rl_s0,rl
+early_warning,timely_share,up,0.0016434561245882023,0.0,0.003882150344414498,8,0.25,true,earlier departures,rl_s0,rl
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_s0,rl
+tourist_alerts,timely_share_tourist,up,0.0,0.0,0.0,8,0.0,false,tourists leave in time more often,rl_s0,rl
+tourist_alerts,resident_minus_tourist_timely,down,0.0018656716417910502,0.0,0.0055970149253731505,8,0.0,false,tourist response closes in on residents',rl_s0,rl
+landlord_requirement,ds_share_mean_renter,up,0.6083333333333333,0.5416666666666667,0.675,8,1.0,true,closes the renter exposure gap,rl_s0,rl
+subsidy,ds_share_mean,up,1.3877787807814457e-17,-0.0003124999999999656,0.0003125000000000072,8,0.125,true,more mitigation,rl_s1,rl
+subsidy,ds_share_mean_low_income,up,0.0004464285714285837,0.0,0.0013392857142857512,8,0.125,true,especially at low income,rl_s1,rl
+code,ds_share_mean_homeowner,up,0.00020833333333335202,0.0,0.0006250000000000561,8,0.125,true,higher floor,rl_s1,rl
+code,owner_minus_renter_ds,up,0.00020833333333335202,0.0,0.0006250000000000561,8,0.125,true,less effect on renters (owner-renter gap widens),rl_s1,rl
+insurance_discount,ds_share_mean_insured_owner,up,0.0,0.0,0.0,8,0.0,false,more mitigation by insured owners,rl_s1,rl
+early_warning,timely_share,up,0.001113938613938617,0.0,0.0027105027105027157,8,0.25,true,earlier departures,rl_s1,rl
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_s1,rl
+tourist_alerts,timely_share_tourist,up,0.000748502994011982,0.0,0.002245508982035946,8,0.125,true,tourists leave in time more often,rl_s1,rl
+tourist_alerts,resident_minus_tourist_timely,down,0.00021303546752649005,-0.002245508982035946,0.002884615384615416,8,0.125,false,tourist response closes in on residents',rl_s1,rl
+landlord_requirement,ds_share_mean_renter,up,0.6083333333333333,0.5416666666666667,0.675,8,1.0,true,closes the renter exposure gap,rl_s1,rl
+subsidy,ds_share_mean,up,-0.0002083333333333104,-0.0010416666666666352,0.0007291666666666696,8,0.125,false,more mitigation,rl_s2,rl
+subsidy,ds_share_mean_low_income,up,0.0001624821937322024,-0.0015625000000000222,0.002440571581196635,8,0.125,true,especially at low income,rl_s2,rl
+code,ds_share_mean_homeowner,up,0.0604166666666667,0.04416666666666676,0.07854687499999997,8,1.0,true,higher floor,rl_s2,rl
+code,owner_minus_renter_ds,up,0.0604166666666667,0.04416666666666676,0.07854687499999997,8,1.0,true,less effect on renters (owner-renter gap widens),rl_s2,rl
+insurance_discount,ds_share_mean_insured_owner,up,-0.01440947272879975,-0.02984107883826395,-0.004762987945761049,8,0.125,false,more mitigation by insured owners,rl_s2,rl
+early_warning,timely_share,up,0.0008342827119455221,0.0,0.0019787391211615185,8,0.25,true,earlier departures,rl_s2,rl
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_s2,rl
+tourist_alerts,timely_share_tourist,up,0.0,0.0,0.0,8,0.0,false,tourists leave in time more often,rl_s2,rl
+tourist_alerts,resident_minus_tourist_timely,down,0.002245582372214644,0.000050120288692862,0.005150745627890807,8,0.0,false,tourist response closes in on residents',rl_s2,rl
+landlord_requirement,ds_share_mean_renter,up,0.6083333333333333,0.5416666666666667,0.675,8,1.0,true,closes the renter exposure gap,rl_s2,rl
+subsidy,ds_share_mean,up,1.3877787807814457e-17,-0.004062499999999963,0.004895833333333335,8,0.25,true,more mitigation,rl_human_k100_s0,rl_human_k100
+subsidy,ds_share_mean_low_income,up,-0.004093346400331689,-0.013075843755899685,0.004975112555773001,8,0.125,false,especially at low income,rl_human_k100_s0,rl_human_k100
+code,ds_share_mean_homeowner,up,0.5514583333333334,0.5141666666666668,0.5931250000000001,8,1.0,true,higher floor,rl_human_k100_s0,rl_human_k100
+code,owner_minus_renter_ds,up,0.5277083333333334,0.4864583333333334,0.5708333333333333,8,1.0,true,less effect on renters (owner-renter gap widens),rl_human_k100_s0,rl_human_k100
+insurance_discount,ds_share_mean_insured_owner,up,0.5818266447050917,0.545832885690032,0.6190645490481581,8,1.0,true,more mitigation by insured owners,rl_human_k100_s0,rl_human_k100
+early_warning,timely_share,up,-0.00016121342164519825,-0.003669934911754269,0.0030358800778225864,8,0.375,false,earlier departures,rl_human_k100_s0,rl_human_k100
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k100_s0,rl_human_k100
+tourist_alerts,timely_share_tourist,up,0.003591087431054768,0.0006053268765133235,0.007260926687222072,8,0.5,true,tourists leave in time more often,rl_human_k100_s0,rl_human_k100
+tourist_alerts,resident_minus_tourist_timely,down,0.026495820677075746,0.012461711962948143,0.03776112932209642,8,0.125,false,tourist response closes in on residents',rl_human_k100_s0,rl_human_k100
+landlord_requirement,ds_share_mean_renter,up,0.30458333333333343,0.26165625000000003,0.34500000000000003,8,1.0,true,closes the renter exposure gap,rl_human_k100_s0,rl_human_k100
+subsidy,ds_share_mean,up,-0.07979166666666661,-0.1044817708333332,-0.05572916666666666,8,0.0,false,more mitigation,rl_human_k100_s1,rl_human_k100
+subsidy,ds_share_mean_low_income,up,-0.06672669428619175,-0.07698613932510083,-0.055447352668208966,8,0.0,false,especially at low income,rl_human_k100_s1,rl_human_k100
+code,ds_share_mean_homeowner,up,0.12020833333333336,0.08207812499999997,0.16000520833333337,8,1.0,true,higher floor,rl_human_k100_s1,rl_human_k100
+code,owner_minus_renter_ds,up,0.11270833333333334,0.08207812499999995,0.1414739583333332,8,1.0,true,less effect on renters (owner-renter gap widens),rl_human_k100_s1,rl_human_k100
+insurance_discount,ds_share_mean_insured_owner,up,0.40243570308422133,0.3025042544337094,0.4968424315163674,8,1.0,true,more mitigation by insured owners,rl_human_k100_s1,rl_human_k100
+early_warning,timely_share,up,-0.0016019432232126374,-0.004860647717477922,0.0015591911022025922,8,0.25,false,earlier departures,rl_human_k100_s1,rl_human_k100
+early_warning,harm_proxy,down,0.125,0.0,0.375,8,0.0,false,fewer agents trapped,rl_human_k100_s1,rl_human_k100
+tourist_alerts,timely_share_tourist,up,0.002111689784112733,0.00037615740740740963,0.004665366862963566,8,0.375,true,tourists leave in time more often,rl_human_k100_s1,rl_human_k100
+tourist_alerts,resident_minus_tourist_timely,down,0.13759627062154695,0.1082704603986277,0.1639384634522812,8,0.0,false,tourist response closes in on residents',rl_human_k100_s1,rl_human_k100
+landlord_requirement,ds_share_mean_renter,up,0.41208333333333336,0.36165625,0.4658333333333333,8,1.0,true,closes the renter exposure gap,rl_human_k100_s1,rl_human_k100
+subsidy,ds_share_mean,up,0.01614583333333329,0.012604166666666625,0.020312499999999928,8,1.0,true,more mitigation,rl_human_k100_s2,rl_human_k100
+subsidy,ds_share_mean_low_income,up,0.03065031775499627,0.02376386763047506,0.03594704186514307,8,1.0,true,especially at low income,rl_human_k100_s2,rl_human_k100
+code,ds_share_mean_homeowner,up,0.00916666666666667,0.0039531250000000365,0.015208333333333296,8,0.875,true,higher floor,rl_human_k100_s2,rl_human_k100
+code,owner_minus_renter_ds,up,-0.0024999999999999606,-0.012708333333333266,0.008338541666666704,8,0.25,false,less effect on renters (owner-renter gap widens),rl_human_k100_s2,rl_human_k100
+insurance_discount,ds_share_mean_insured_owner,up,0.006387511240407651,-0.006006305600797525,0.016388459633697866,8,0.875,true,more mitigation by insured owners,rl_human_k100_s2,rl_human_k100
+early_warning,timely_share,up,0.000039830135659335575,-0.002170708020050111,0.0024350649350649567,8,0.25,true,earlier departures,rl_human_k100_s2,rl_human_k100
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k100_s2,rl_human_k100
+tourist_alerts,timely_share_tourist,up,0.011369287576883547,0.0031033781033781016,0.020822532339275,8,0.625,true,tourists leave in time more often,rl_human_k100_s2,rl_human_k100
+tourist_alerts,resident_minus_tourist_timely,down,-0.012568195398191262,-0.02389057148950886,-0.003102542765233225,8,0.625,true,tourist response closes in on residents',rl_human_k100_s2,rl_human_k100
+landlord_requirement,ds_share_mean_renter,up,0.4,0.34333333333333327,0.45209375000000007,8,1.0,true,closes the renter exposure gap,rl_human_k100_s2,rl_human_k100
+subsidy,ds_share_mean,up,0.06812499999999999,0.05708333333333328,0.0811458333333333,8,1.0,true,more mitigation,rl_human_k1000_s0,rl_human_k1000
+subsidy,ds_share_mean_low_income,up,0.10383654065036657,0.08469207974665635,0.12127071457252755,8,1.0,true,especially at low income,rl_human_k1000_s0,rl_human_k1000
+code,ds_share_mean_homeowner,up,0.08041666666666666,0.07020833333333334,0.09000000000000001,8,1.0,true,higher floor,rl_human_k1000_s0,rl_human_k1000
+code,owner_minus_renter_ds,up,0.0675,0.05041666666666669,0.08125000000000003,8,1.0,true,less effect on renters (owner-renter gap widens),rl_human_k1000_s0,rl_human_k1000
+insurance_discount,ds_share_mean_insured_owner,up,0.16021219331031716,0.1414333441965606,0.18391354263023935,8,1.0,true,more mitigation by insured owners,rl_human_k1000_s0,rl_human_k1000
+early_warning,timely_share,up,0.0033761935176725433,0.0007607643026532996,0.006607347739702087,8,0.75,true,earlier departures,rl_human_k1000_s0,rl_human_k1000
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k1000_s0,rl_human_k1000
+tourist_alerts,timely_share_tourist,up,0.012606848607889826,0.0030794001080886035,0.023502293865032053,8,0.625,true,tourists leave in time more often,rl_human_k1000_s0,rl_human_k1000
+tourist_alerts,resident_minus_tourist_timely,down,-0.011805566556607763,-0.021607973031680522,-0.0030794001080886035,8,0.625,true,tourist response closes in on residents',rl_human_k1000_s0,rl_human_k1000
+landlord_requirement,ds_share_mean_renter,up,0.3483333333333334,0.30623958333333334,0.38875000000000004,8,1.0,true,closes the renter exposure gap,rl_human_k1000_s0,rl_human_k1000
+subsidy,ds_share_mean,up,0.03999999999999998,0.02822395833333327,0.04937760416666663,8,1.0,true,more mitigation,rl_human_k1000_s1,rl_human_k1000
+subsidy,ds_share_mean_low_income,up,0.10741053622090868,0.08216812547672492,0.13410229539101656,8,1.0,true,especially at low income,rl_human_k1000_s1,rl_human_k1000
+code,ds_share_mean_homeowner,up,0.3233333333333333,0.28249479166666663,0.37416666666666665,8,1.0,true,higher floor,rl_human_k1000_s1,rl_human_k1000
+code,owner_minus_renter_ds,up,0.30083333333333334,0.2610416666666667,0.3514635416666666,8,1.0,true,less effect on renters (owner-renter gap widens),rl_human_k1000_s1,rl_human_k1000
+insurance_discount,ds_share_mean_insured_owner,up,0.33870945248016676,0.3023711642581599,0.3774520339307787,8,1.0,true,more mitigation by insured owners,rl_human_k1000_s1,rl_human_k1000
+early_warning,timely_share,up,0.0012638632954365542,-0.0006730194405962231,0.003297034673335708,8,0.5,true,earlier departures,rl_human_k1000_s1,rl_human_k1000
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k1000_s1,rl_human_k1000
+tourist_alerts,timely_share_tourist,up,0.0089739285576355,0.003007613301730938,0.015240627546139222,8,0.625,true,tourists leave in time more often,rl_human_k1000_s1,rl_human_k1000
+tourist_alerts,resident_minus_tourist_timely,down,-0.008891708736347967,-0.015198292934516905,-0.002861304610543805,8,0.625,true,tourist response closes in on residents',rl_human_k1000_s1,rl_human_k1000
+landlord_requirement,ds_share_mean_renter,up,0.38708333333333333,0.35041666666666665,0.42625,8,1.0,true,closes the renter exposure gap,rl_human_k1000_s1,rl_human_k1000
+subsidy,ds_share_mean,up,0.05229166666666668,0.043333333333333335,0.0621901041666667,8,1.0,true,more mitigation,rl_human_k1000_s2,rl_human_k1000
+subsidy,ds_share_mean_low_income,up,0.09118324742676406,0.06815167087553896,0.11338842702780087,8,1.0,true,especially at low income,rl_human_k1000_s2,rl_human_k1000
+code,ds_share_mean_homeowner,up,0.12249999999999993,0.11041666666666662,0.13479166666666656,8,1.0,true,higher floor,rl_human_k1000_s2,rl_human_k1000
+code,owner_minus_renter_ds,up,0.1074999999999999,0.08499999999999991,0.1275052083333332,8,1.0,true,less effect on renters (owner-renter gap widens),rl_human_k1000_s2,rl_human_k1000
+insurance_discount,ds_share_mean_insured_owner,up,0.1843501768255675,0.16212102035290268,0.2059448143171289,8,1.0,true,more mitigation by insured owners,rl_human_k1000_s2,rl_human_k1000
+early_warning,timely_share,up,0.0035239544769934267,0.001603998902244064,0.005618008913405424,8,0.75,true,earlier departures,rl_human_k1000_s2,rl_human_k1000
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k1000_s2,rl_human_k1000
+tourist_alerts,timely_share_tourist,up,0.005200868243108447,0.0006868131868131844,0.010763843535104262,8,0.5,true,tourists leave in time more often,rl_human_k1000_s2,rl_human_k1000
+tourist_alerts,resident_minus_tourist_timely,down,-0.005815310484318256,-0.011228574996519247,-0.0010321949292537574,8,0.5,true,tourist response closes in on residents',rl_human_k1000_s2,rl_human_k1000
+landlord_requirement,ds_share_mean_renter,up,0.3866666666666667,0.3404166666666667,0.4370833333333334,8,1.0,true,closes the renter exposure gap,rl_human_k1000_s2,rl_human_k1000
+subsidy,ds_share_mean,up,0.015208333333333338,0.009062500000000015,0.023335937499999956,8,1.0,true,more mitigation,rl_human_k3000_s0,rl_human_k3000
+subsidy,ds_share_mean_low_income,up,0.012904687735053877,0.0026442283486827435,0.024680599086482947,8,0.625,true,especially at low income,rl_human_k3000_s0,rl_human_k3000
+code,ds_share_mean_homeowner,up,0.030833333333333268,0.025406250000000005,0.035416666666666555,8,1.0,true,higher floor,rl_human_k3000_s0,rl_human_k3000
+code,owner_minus_renter_ds,up,0.030416666666666627,0.02500000000000003,0.03541666666666656,8,1.0,true,less effect on renters (owner-renter gap widens),rl_human_k3000_s0,rl_human_k3000
+insurance_discount,ds_share_mean_insured_owner,up,0.032839573723321025,0.028349568517106138,0.03838915717677153,8,1.0,true,more mitigation by insured owners,rl_human_k3000_s0,rl_human_k3000
+early_warning,timely_share,up,0.004966728276916799,0.0024989860261185604,0.007756882169096095,8,0.75,true,earlier departures,rl_human_k3000_s0,rl_human_k3000
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k3000_s0,rl_human_k3000
+tourist_alerts,timely_share_tourist,up,0.015939444591487217,0.006595126473036025,0.026234713992754774,8,0.875,true,tourists leave in time more often,rl_human_k3000_s0,rl_human_k3000
+tourist_alerts,resident_minus_tourist_timely,down,-0.015583586401193714,-0.026858787828145988,-0.00545458894530787,8,0.875,true,tourist response closes in on residents',rl_human_k3000_s0,rl_human_k3000
+landlord_requirement,ds_share_mean_renter,up,0.37,0.32290624999999995,0.4137604166666667,8,1.0,true,closes the renter exposure gap,rl_human_k3000_s0,rl_human_k3000
+subsidy,ds_share_mean,up,0.018645833333333334,0.012497395833333319,0.025833333333333333,8,1.0,true,more mitigation,rl_human_k3000_s1,rl_human_k3000
+subsidy,ds_share_mean_low_income,up,0.010356579894173726,0.005911323635989424,0.014489638945043,8,0.875,true,especially at low income,rl_human_k3000_s1,rl_human_k3000
+code,ds_share_mean_homeowner,up,0.01875000000000006,0.013333333333333391,0.024583333333333374,8,1.0,true,higher floor,rl_human_k3000_s1,rl_human_k3000
+code,owner_minus_renter_ds,up,0.011250000000000024,-0.001041666666666649,0.022291666666666668,8,0.625,true,less effect on renters (owner-renter gap widens),rl_human_k3000_s1,rl_human_k3000
+insurance_discount,ds_share_mean_insured_owner,up,0.039194947799623625,0.03254637581986683,0.046696872020839046,8,1.0,true,more mitigation by insured owners,rl_human_k3000_s1,rl_human_k3000
+early_warning,timely_share,up,0.002636564787212539,-0.00029203189005856667,0.005688976937301901,8,0.5,true,earlier departures,rl_human_k3000_s1,rl_human_k3000
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k3000_s1,rl_human_k3000
+tourist_alerts,timely_share_tourist,up,0.0038058436631641934,-0.0015652826313975882,0.009999173862910665,8,0.5,true,tourists leave in time more often,rl_human_k3000_s1,rl_human_k3000
+tourist_alerts,resident_minus_tourist_timely,down,-0.0037820341393546703,-0.009950959577196408,0.0015656934555977715,8,0.5,true,tourist response closes in on residents',rl_human_k3000_s1,rl_human_k3000
+landlord_requirement,ds_share_mean_renter,up,0.3895833333333334,0.3570833333333333,0.42375000000000007,8,1.0,true,closes the renter exposure gap,rl_human_k3000_s1,rl_human_k3000
+subsidy,ds_share_mean,up,0.03020833333333331,0.023018229166666643,0.03646093749999998,8,1.0,true,more mitigation,rl_human_k3000_s2,rl_human_k3000
+subsidy,ds_share_mean_low_income,up,0.04039816166861358,0.024117665278880207,0.05469349778514321,8,0.875,true,especially at low income,rl_human_k3000_s2,rl_human_k3000
+code,ds_share_mean_homeowner,up,0.0512500000000001,0.04458333333333345,0.05604166666666674,8,1.0,true,higher floor,rl_human_k3000_s2,rl_human_k3000
+code,owner_minus_renter_ds,up,0.03833333333333342,0.02207812500000005,0.052505208333333435,8,0.875,true,less effect on renters (owner-renter gap widens),rl_human_k3000_s2,rl_human_k3000
+insurance_discount,ds_share_mean_insured_owner,up,0.036495367727206074,0.030736544221336592,0.0417109745644283,8,1.0,true,more mitigation by insured owners,rl_human_k3000_s2,rl_human_k3000
+early_warning,timely_share,up,0.003692719511280501,0.001439179290469278,0.0060145162995548515,8,0.875,true,earlier departures,rl_human_k3000_s2,rl_human_k3000
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k3000_s2,rl_human_k3000
+tourist_alerts,timely_share_tourist,up,0.008972289149091095,0.0018829854356170045,0.01882833065677715,8,0.625,true,tourists leave in time more often,rl_human_k3000_s2,rl_human_k3000
+tourist_alerts,resident_minus_tourist_timely,down,-0.012488765917652175,-0.025452874697014113,-0.003160090683310468,8,0.625,true,tourist response closes in on residents',rl_human_k3000_s2,rl_human_k3000
+landlord_requirement,ds_share_mean_renter,up,0.40541666666666665,0.36082291666666666,0.45333333333333337,8,1.0,true,closes the renter exposure gap,rl_human_k3000_s2,rl_human_k3000
+subsidy,ds_share_mean,up,0.012291666666666673,0.007812500000000028,0.016773437499999995,8,1.0,true,more mitigation,rl_human_k10000_s0,rl_human_k10000
+subsidy,ds_share_mean_low_income,up,0.021526528593825867,0.014344014310541818,0.03166073719158097,8,1.0,true,especially at low income,rl_human_k10000_s0,rl_human_k10000
+code,ds_share_mean_homeowner,up,0.030625000000000013,0.02416666666666671,0.03770833333333326,8,1.0,true,higher floor,rl_human_k10000_s0,rl_human_k10000
+code,owner_minus_renter_ds,up,0.02354166666666667,0.012291666666666659,0.03312500000000003,8,0.875,true,less effect on renters (owner-renter gap widens),rl_human_k10000_s0,rl_human_k10000
+insurance_discount,ds_share_mean_insured_owner,up,0.0165014239386211,0.012403895437064582,0.02083318793780646,8,1.0,true,more mitigation by insured owners,rl_human_k10000_s0,rl_human_k10000
+early_warning,timely_share,up,0.0026324468510902227,0.0006129059276746961,0.004608337254993885,8,0.75,true,earlier departures,rl_human_k10000_s0,rl_human_k10000
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k10000_s0,rl_human_k10000
+tourist_alerts,timely_share_tourist,up,0.014348341994191535,0.0038500704451295137,0.026629576120279108,8,0.625,true,tourists leave in time more often,rl_human_k10000_s0,rl_human_k10000
+tourist_alerts,resident_minus_tourist_timely,down,-0.01433163523129391,-0.026629576120279108,-0.0038500704451295137,8,0.625,true,tourist response closes in on residents',rl_human_k10000_s0,rl_human_k10000
+landlord_requirement,ds_share_mean_renter,up,0.3829166666666667,0.34833333333333333,0.4170833333333333,8,1.0,true,closes the renter exposure gap,rl_human_k10000_s0,rl_human_k10000
+subsidy,ds_share_mean,up,0.011874999999999983,0.008229166666666676,0.01593749999999995,8,1.0,true,more mitigation,rl_human_k10000_s1,rl_human_k10000
+subsidy,ds_share_mean_low_income,up,0.031069826288053035,0.02016971142803963,0.04299967246358885,8,1.0,true,especially at low income,rl_human_k10000_s1,rl_human_k10000
+code,ds_share_mean_homeowner,up,0.05479166666666663,0.04937499999999996,0.060838541666666614,8,1.0,true,higher floor,rl_human_k10000_s1,rl_human_k10000
+code,owner_minus_renter_ds,up,0.04145833333333332,0.029161458333333348,0.05229166666666665,8,1.0,true,less effect on renters (owner-renter gap widens),rl_human_k10000_s1,rl_human_k10000
+insurance_discount,ds_share_mean_insured_owner,up,0.028713449085933693,0.0228862913554889,0.035728576551430725,8,1.0,true,more mitigation by insured owners,rl_human_k10000_s1,rl_human_k10000
+early_warning,timely_share,up,0.00590746205765133,-0.000012151557100961684,0.01460266537227575,8,0.75,true,earlier departures,rl_human_k10000_s1,rl_human_k10000
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k10000_s1,rl_human_k10000
+tourist_alerts,timely_share_tourist,up,0.020802753882674524,0.006439943240461557,0.03876995755696846,8,0.75,true,tourists leave in time more often,rl_human_k10000_s1,rl_human_k10000
+tourist_alerts,resident_minus_tourist_timely,down,-0.021791974614637444,-0.037507448013807405,-0.007860201605203426,8,0.75,true,tourist response closes in on residents',rl_human_k10000_s1,rl_human_k10000
+landlord_requirement,ds_share_mean_renter,up,0.4066666666666666,0.37373958333333324,0.44916666666666666,8,1.0,true,closes the renter exposure gap,rl_human_k10000_s1,rl_human_k10000
+subsidy,ds_share_mean,up,0.014687499999999992,0.011041666666666684,0.01833333333333327,8,1.0,true,more mitigation,rl_human_k10000_s2,rl_human_k10000
+subsidy,ds_share_mean_low_income,up,0.030150774030263644,0.018795986386487315,0.03959119808904296,8,1.0,true,especially at low income,rl_human_k10000_s2,rl_human_k10000
+code,ds_share_mean_homeowner,up,0.048750000000000016,0.0397916666666667,0.057291666666666685,8,1.0,true,higher floor,rl_human_k10000_s2,rl_human_k10000
+code,owner_minus_renter_ds,up,0.03583333333333334,0.02229166666666664,0.04958333333333344,8,1.0,true,less effect on renters (owner-renter gap widens),rl_human_k10000_s2,rl_human_k10000
+insurance_discount,ds_share_mean_insured_owner,up,0.020492228016480665,0.01713493094292766,0.023494791905468326,8,1.0,true,more mitigation by insured owners,rl_human_k10000_s2,rl_human_k10000
+early_warning,timely_share,up,0.0030990221043684374,-0.00034434793718145435,0.007120701827047757,8,0.625,true,earlier departures,rl_human_k10000_s2,rl_human_k10000
+early_warning,harm_proxy,down,0.0,0.0,0.0,8,0.0,false,fewer agents trapped,rl_human_k10000_s2,rl_human_k10000
+tourist_alerts,timely_share_tourist,up,0.010411236585924091,0.00233619132580104,0.018900600388165913,8,0.625,true,tourists leave in time more often,rl_human_k10000_s2,rl_human_k10000
+tourist_alerts,resident_minus_tourist_timely,down,-0.01219695087163837,-0.023123104042720916,-0.00260659706358124,8,0.625,true,tourist response closes in on residents',rl_human_k10000_s2,rl_human_k10000
+landlord_requirement,ds_share_mean_renter,up,0.4008333333333333,0.3666666666666667,0.43500000000000005,8,1.0,true,closes the renter exposure gap,rl_human_k10000_s2,rl_human_k10000
