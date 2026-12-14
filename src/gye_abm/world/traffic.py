@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-import networkx as nx
 import numpy as np
 
 from gye_abm.world.roads import RoadNetwork
@@ -51,7 +50,7 @@ class Traffic:
             self.cap[(u, v) if u < v else (v, u)] = int(c)
         self.vehicles: list[Vehicle] = []
         self._reroute_tick: int | None = None
-        self._reroute_paths: dict[int, list[int]] = {}
+        self._routes: dict[int, int] = {}
         self.peak_queue = 0
 
     @property
@@ -67,16 +66,12 @@ class Traffic:
         return v
 
     def _reroute(self, start: int, burning: np.ndarray, tick: int) -> list[int]:
+        """Shortest path from ``start`` to an unburned exit around the fire ([] if none).
+        Routes are worked out once per tick; set ``_reroute_tick = None`` to force it."""
         if self._reroute_tick != tick:
-            blocked = [n for n in self.roads.graph.nodes if burning[n]]
-            view = nx.restricted_view(self.roads.graph, blocked, [])
-            exits = [e for e in self.roads.exits if not burning[e]]
-            self._reroute_paths = {}
-            if exits:
-                _, paths = nx.multi_source_dijkstra(view, exits)
-                self._reroute_paths = {n: p[::-1] for n, p in paths.items()}
+            self._routes = self.roads.routes_to_exits(burning)
             self._reroute_tick = tick
-        return self._reroute_paths.get(start, [])
+        return self.roads.path_from(self._routes, start)
 
     def step(self, tick: int, burning_flat: np.ndarray) -> TrafficStats:
         """Advance all vehicles one tick. ``burning_flat`` is the flattened fire mask."""

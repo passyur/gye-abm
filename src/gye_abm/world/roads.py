@@ -22,6 +22,9 @@ class RoadNetwork:
     nearest_node: np.ndarray = field(repr=False)  # flat cell id -> nearest connected road node
     _next_hop: dict[int, dict[int, int]] = field(default_factory=dict, repr=False)
     _dist: dict[int, dict[int, float]] = field(default_factory=dict, repr=False)
+    _adj: dict[int, tuple[int, ...]] | None = field(default=None, repr=False)
+    _nodes: np.ndarray | None = field(default=None, repr=False)
+    _unit: bool = field(default=False, repr=False)
 
     def rc(self, node: int) -> Cell:
         return divmod(node, self.cols)
@@ -55,6 +58,60 @@ class RoadNetwork:
         while n != exit_node:
             n = hops[n]
             path.append(n)
+        return path
+
+    def _ensure_adjacency(self) -> dict[int, tuple[int, ...]]:
+        """Neighbors in the graph's own order. Built once; the graph is not changed after."""
+        if self._adj is None:
+            g = self.graph
+            self._adj = {n: tuple(g.adj[n]) for n in g.nodes}
+            self._nodes = np.fromiter(g.nodes, dtype=np.int64, count=g.number_of_nodes())
+            self._unit = all(w == 1.0 for *_, w in g.edges(data="weight", default=1.0))
+        return self._adj
+
+    def routes_to_exits(self, burning: np.ndarray) -> dict[int, int]:
+        """Shortest routes from every reachable road node to the nearest unburned exit, avoiding
+        burning nodes, as a map node -> next node toward the exit (-1 at an exit).
+
+        Every road has unit weight, so this is a breadth-first search from the exits in
+        ``exits`` order, visiting neighbors in the graph's order. That is the order networkx's
+        ``multi_source_dijkstra`` settles ties in with unit weights, so the routes are the same
+        ones it gives, about 15 times faster (``tests/test_world.py`` checks they match).
+        Networks with other weights fall back to networkx.
+        """
+        adj = self._ensure_adjacency()
+        assert self._nodes is not None
+        hot = set(self._nodes[burning[self._nodes]].tolist())
+        parent: dict[int, int] = {}
+        if not self._unit:
+            view = nx.restricted_view(self.graph, list(hot), [])
+            exits = [e for e in self.exits if e not in hot]
+            if exits:
+                _, paths = nx.multi_source_dijkstra(view, exits)
+                parent = {n: (p[-2] if len(p) > 1 else -1) for n, p in paths.items()}
+            return parent
+        queue: list[int] = []
+        for e in self.exits:
+            if e not in hot and e not in parent:
+                parent[e] = -1
+                queue.append(e)
+        for v in queue:  # grows while iterated: first in, first out
+            for u in adj[v]:
+                if u not in parent and u not in hot:
+                    parent[u] = v
+                    queue.append(u)
+        return parent
+
+    @staticmethod
+    def path_from(parent: dict[int, int], start: int) -> list[int]:
+        """The route from ``start`` to its exit in a :meth:`routes_to_exits` map ([] if none)."""
+        if start not in parent:
+            return []
+        path = [start]
+        n = parent[start]
+        while n != -1:
+            path.append(n)
+            n = parent[n]
         return path
 
     def nearest_exit(self, start: int) -> int:

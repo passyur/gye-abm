@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import networkx as nx
 import numpy as np
 import pytest
 
@@ -9,7 +10,8 @@ from gye_abm.config import load_config
 from gye_abm.world.fire import BURNING, UNBURNED, CAFireModel, mitigation_multiplier
 from gye_abm.world.landscape import FUEL, generate_landscape
 from gye_abm.world.render import simulate_frames, write_gif
-from tests.conftest import SMALL, small_config
+from gye_abm.world.roads import RoadNetwork
+from tests.conftest import CONFIGS, SMALL, small_config
 
 TEMPLATES = ["valley_town", "resort_corridor", "park_edge_campground"]
 
@@ -179,3 +181,46 @@ def test_wind_driven_speed_burns_further_in_strong_wind() -> None:
         return int((st.status != UNBURNED).sum())
 
     assert area(1.0) < area(12.0)
+
+
+def _networkx_routes(roads: RoadNetwork, burning: np.ndarray) -> dict[int, list[int]]:
+    """The routing the model used before 2026-12-14: networkx on a view without burning nodes."""
+    blocked = [n for n in roads.graph.nodes if burning[n]]
+    view = nx.restricted_view(roads.graph, blocked, [])
+    exits = [e for e in roads.exits if not burning[e]]
+    if not exits:
+        return {}
+    _, paths = nx.multi_source_dijkstra(view, exits)
+    return {n: p[::-1] for n, p in paths.items()}
+
+
+@pytest.mark.parametrize("land_name", [*TEMPLATES, "jackson"])
+def test_reroutes_match_networkx_exactly(land_name: str) -> None:
+    """The breadth-first rerouting gives networkx's routes, ties included, under many fires."""
+    if land_name == "jackson":
+        community = CONFIGS / "communities"
+        cfg = load_config([community / "teton_county.yaml", community / "jackson.yaml"])
+    else:
+        cfg = load_config(overrides=[f"landscape.template={land_name}"])
+    land = generate_landscape(cfg.landscape, cfg.fire, seed=0)
+    roads = land.roads
+    R, C = land.shape
+    rng = np.random.default_rng(7)
+    nodes = np.array(list(roads.graph.nodes))
+    for k in range(12):
+        burning = np.zeros(R * C, bool)
+        if k == 1:
+            burning[nodes] = True  # nothing reachable
+        elif k == 2:
+            burning[roads.exits[0]] = True  # main exit lost
+        elif k > 2:
+            # a blob of fire around a random cell, sometimes over an exit
+            r0, c0 = rng.integers(0, R), rng.integers(0, C)
+            rad = rng.integers(3, 40)
+            rr, cc = np.ogrid[:R, :C]
+            burning = (((rr - r0) ** 2 + (cc - c0) ** 2) <= rad**2).ravel()
+        want = _networkx_routes(roads, burning)
+        parent = roads.routes_to_exits(burning)
+        assert set(parent) == set(want)
+        for n in nodes[:: max(1, len(nodes) // 400)].tolist() + roads.exits:
+            assert roads.path_from(parent, int(n)) == want.get(int(n), [])
