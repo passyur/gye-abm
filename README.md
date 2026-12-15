@@ -47,15 +47,41 @@ for whether it changes when only the decision model does. The model is built to 
 ## Quick start
 
 ```bash
-uv sync
-make test                 # fast suite (~2 min; needs no LLM server or trained model)
-make test-slow            # 30-year run, policy sanity, M4, M5 held-out, M7 short training (~5 min)
+git clone https://github.com/passyur/gye-abm.git && cd gye-abm
+uv sync                   # Python 3.12 and every dependency, PyTorch included (~1.2 GB in .venv)
+make test                 # fast suite (~2 min; no LLM server or trained model; 3 tests skip without raw fire data)
 uv run gye-run --out runs                                                     # rules, default world
-uv run gye-run -o backend.name=behavioral -o backend.behavioral.variant=gbt --out runs
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 uv run gye-run -c configs/communities/teton_county.yaml -c configs/communities/jackson.yaml --out runs   # Jackson
-uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 ```
+
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and `make`, on macOS or
+Linux. Nothing else is required for the rule backend, the tests, or the Jackson setup.
+
+**What you build yourself.** Fitted and trained models are not in the repository (`models/` is
+git-ignored). Rebuild them before using those backends:
+
+```bash
+make fit                  # behavioral MNL + GBT -> models/behavioral/truth_s0 (~10 s)
+uv run gye-run -o backend.name=behavioral -o backend.behavioral.variant=gbt --out runs
+make train-rl             # plain RL, 3 training seeds -> models/rl/rl_small_s{0,1,2} (~16 min each)
+uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
+make test-slow            # 30-year run, policy sanity, M4, M5 held-out, M7 short training (~5 min)
+```
+
+Human-like RL (`make train-human`, after `make fit`) and the retrained models (`make train-rerun`)
+take several hours; the scorecard needs all of them. The LLM backend needs an OpenAI-compatible server, such as
+[Ollama](https://ollama.com) with `ollama pull qwen3:4b` and `-o backend.llm.model=qwen3:4b`, or vLLM.
+A missing model or server stops the run with the command that builds or starts it.
+
+**What ships.** Every figure and table under `analysis/figures/`, the Jackson map
+(`configs/communities/jackson_map.npz`), and the real-fire validation data (`configs/validation/`).
+They were built from public data (USGS 3DEP, LANDFIRE, US Census TIGER/Line, Microsoft building
+footprints under the Open Database License, NIFC perimeters, FPA-FOD, MTBS, FIRED). Sources, licences
+and checksums are listed in `docs/teton_county.md`, `docs/roosevelt_fire.md`,
+`docs/fire_calibration.md` and `docs/fire_history.md`. Rebuilding them (`make map`, `make fires`,
+`make fire-history`) needs those raw files downloaded by hand into `cache/downloads/`. Nothing else
+does.
 
 Config is plain YAML plus pydantic. Defaults live in `src/gye_abm/config.py`; `configs/base.yaml` is
 generated from them (`make config`), and a test keeps the two in sync. Every `[PLACEHOLDER]` from the
@@ -77,12 +103,9 @@ values and newer models are opt-in:
 | `configs/communities/jackson.yaml` (on top of the above) | Jackson's real land and the county's household survey |
 | `configs/fire/calibrated.yaml`, `calibrated2.yaml` | Fire spread fitted to three real fires |
 | `configs/fire/runs_fitted.yaml` (on top of `calibrated2.yaml`) | Blow-up runs sized from regional fire history (`runs_placeholder.yaml`: the earlier placeholder) |
-| `-o backend.behavioral.model_dir=models/behavioral/premium_s0` | Behavioral model from a survey that asks about premiums (the default, `truth_s0`, ignores the insurance discount) |
-| `-o backend.rl_human.model_dir=models/rl/rl_human_premium_k10000_s0` | Human-like RL anchored to that model |
-| `-o backend.rl.model_dir=models/rl/rl_policies_s0` | Plain RL trained under all eight policies |
-
-Fitted and trained models live in `models/` (git-ignored); `make fit`, `make train-rl` and the
-others below rebuild them.
+| `-o backend.behavioral.model_dir=models/behavioral/premium_s0` | Behavioral model from a survey that asks about premiums (the default, `truth_s0`, ignores the insurance discount); `make fit-premium` |
+| `-o backend.rl_human.model_dir=models/rl/rl_human_premium_k10000_s0` | Human-like RL anchored to that model; `make train-rerun` |
+| `-o backend.rl.model_dir=models/rl/rl_policies_s0` | Plain RL trained under all eight policies; `make train-rerun` |
 
 ## Commands
 
