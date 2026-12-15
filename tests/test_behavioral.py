@@ -29,6 +29,7 @@ from gye_abm.backends import (
     RuleBackend,
     make_backend,
 )
+from gye_abm.backends import behavioral_models as bm
 from gye_abm.backends.behavioral_models import (
     BehavioralModels,
     fit_choice_logit,
@@ -267,6 +268,18 @@ def test_lazy_gbt_loading_and_small_batch_fast_path(behavioral_model_dir: Path) 
     m_fast = gbt.mit_utilities(x_mit)
     p1 = np.clip(gbt.mit.predict_proba(x_mit[:, 1:])[:, 1], 1e-6, 1 - 1e-6)
     np.testing.assert_allclose(m_fast, np.log(p1 / (1 - p1)), rtol=1e-12, atol=1e-12)
+    # The fast path must actually be taken: if a scikit-learn release changes the private
+    # call, runs fall back to the public API (same answers, slower) and this fails.
+    for est, x in ((gbt.mit, x_mit[:, 1:]), (gbt.event, x1), (gbt.delay, x1)):
+        assert bm._gbt_raw_predict(est, x) is not None
+    assert getattr(gbt.event, "_loss", None) is not None
+    # Large batches use the public API and give the same answers.
+    big = np.repeat(x_ev, bm._GBT_SMALL_BATCH // len(x_ev) + 1, axis=0)
+    assert bm._gbt_raw_predict(gbt.event, big[:, 1:]) is None
+    np.testing.assert_allclose(
+        gbt.event_utilities(big)[: len(x_ev)], u_fast, rtol=1e-12, atol=1e-12
+    )
+    np.testing.assert_allclose(gbt.delay_mean(big)[: len(x_ev)], d_fast, rtol=1e-12, atol=1e-12)
 
 
 def test_model_refit_is_reproducible(behavioral_model_dir: Path, tmp_path: Path) -> None:

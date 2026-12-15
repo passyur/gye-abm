@@ -65,13 +65,34 @@ _MNL_CACHE: dict[str, tuple[MNL, MNL, Linear, MNL | None, MNL | None]] = {}
 
 
 def _gbt_raw_predict(est: Any, X_no_const: np.ndarray) -> np.ndarray | None:
-    """Single-threaded fast path for small-batch HistGradientBoosting inference."""
+    """Single-threaded fast path for small-batch HistGradientBoosting inference.
+
+    Calls scikit-learn's private ``_raw_predict``: the public ``predict`` starts a thread
+    pool on every call, which costs more than a small batch. Returns None, so the caller
+    uses the public API instead, for a large batch or if a scikit-learn release changes
+    the private call. ``tests/test_behavioral.py`` checks that the fast path is taken and
+    agrees with the public API."""
     if X_no_const.shape[0] >= _GBT_SMALL_BATCH:
         return None
     fn = getattr(est, "_raw_predict", None)
     if fn is None:
         return None
-    return np.asarray(fn(np.ascontiguousarray(X_no_const, dtype=np.float64), n_threads=1))
+    try:
+        return np.asarray(fn(np.ascontiguousarray(X_no_const, dtype=np.float64), n_threads=1))
+    except TypeError:  # signature changed
+        return None
+
+
+def _gbt_proba(est: Any, X_no_const: np.ndarray) -> np.ndarray:
+    """``est.predict_proba``, through the fast path where it works."""
+    raw = _gbt_raw_predict(est, X_no_const)
+    loss = getattr(est, "_loss", None)
+    if raw is not None and loss is not None:
+        try:
+            return np.asarray(loss.predict_proba(raw))
+        except (AttributeError, TypeError):
+            pass
+    return np.asarray(est.predict_proba(X_no_const))
 
 
 # ------------------------------------------------------------------------ MNL
@@ -350,23 +371,12 @@ class GBT:
     event_classes: tuple[int, ...]
 
     def mit_utilities(self, X: np.ndarray) -> np.ndarray:
-        X1 = np.atleast_2d(X)[:, 1:]
-        raw = _gbt_raw_predict(self.mit, X1)
-        if raw is not None and hasattr(self.mit, "_loss"):
-            p1 = self.mit._loss.predict_proba(raw)[:, 1]
-        else:
-            p1 = self.mit.predict_proba(X1)[:, 1]
-        p = np.clip(p1, 1e-6, 1 - 1e-6)
+        p = np.clip(_gbt_proba(self.mit, np.atleast_2d(X)[:, 1:])[:, 1], 1e-6, 1 - 1e-6)
         return np.log(p / (1 - p))
 
     def event_utilities(self, X: np.ndarray) -> np.ndarray:
         """(n, J) log-probabilities over EVENT_ALTS (unseen classes get -inf)."""
-        X1 = np.atleast_2d(X)[:, 1:]
-        raw = _gbt_raw_predict(self.event, X1)
-        if raw is not None and hasattr(self.event, "_loss"):
-            P = self.event._loss.predict_proba(raw)
-        else:
-            P = self.event.predict_proba(X1)
+        P = _gbt_proba(self.event, np.atleast_2d(X)[:, 1:])
         out = np.full((P.shape[0], len(EVENT_ALTS)), -np.inf)
         with np.errstate(divide="ignore"):
             out[:, list(self.event_classes)] = np.log(P)

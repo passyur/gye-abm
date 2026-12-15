@@ -43,7 +43,7 @@ from gye_abm.render.rl_features import (
 from gye_abm.render.rl_features import TYPES as RL_TYPES
 from gye_abm.rl.env import GYEParallelEnv
 from gye_abm.rl.policy import PolicySet
-from gye_abm.rl.rollout import gae, run_episode
+from gye_abm.rl.rollout import Samples, gae, run_episode
 from gye_abm.run import run
 from tests.conftest import small_config
 
@@ -550,6 +550,171 @@ def test_run_episode_with_human_anchor_and_device_resolution(
     exported = policy_from_nets(nets, HIDDEN, {})
     for t in ("homeowner", "tourist"):
         np.testing.assert_array_equal(exported[t].actor.layers[0][0], pols[t].actor.layers[0][0])
+
+
+def _env_episode(
+    cfg: Config,
+    policies: PolicySet,
+    *,
+    years: int,
+    world_seed: int,
+    sample_seed: int,
+    gamma_year: float,
+    lam: float,
+    reward_scale: float,
+    anchor: Any = None,
+    kl_dollars: float = 0.0,
+) -> tuple[dict[str, Samples], dict[str, Any], int]:
+    """The original rollout, driven through :class:`GYEParallelEnv` step by step.
+
+    ``run_episode`` now runs the model directly and repeats the env's reward crediting
+    (``drain_and_credit``) for speed. This is the reference it must match. Also returns
+    how many trajectories were truncated, so a test can check that case was reached."""
+    from gye_abm.backends.anchor import kl
+    from gye_abm.render.rl_features import ACTIONS
+    from gye_abm.rl.env import IDLE_ACTION
+    from gye_abm.rl.policy import TYPES as POLICY_TYPES
+    from gye_abm.rl.rollout import SUMMARY_KEYS, _Step, _Traj
+
+    env = GYEParallelEnv(cfg, years=years)
+    rng = np.random.default_rng(sample_seed)
+    trajs: dict[str, _Traj] = {}
+    dropped = 0.0
+    n_decisions = 0
+    kl_total = 0.0
+    n_trunc = 0
+    obs, infos = env.reset(seed=world_seed)
+    while env.agents:
+        actions = dict.fromkeys(env.agents, IDLE_ACTION)
+        by_type: dict[str, list[str]] = {}
+        for n in env.deciding:
+            by_type.setdefault(infos[n]["agent_type"], []).append(n)
+        batch_obs, batch_masks = env.batch
+        prior_of: dict[str, np.ndarray] = {}
+        if anchor is not None:
+            prior_of = dict(
+                zip(env.deciding, anchor.log_probs(batch_obs, batch_masks), strict=True)
+            )
+        for t, names in by_type.items():
+            X = np.stack([obs[n]["observation"] for n in names])
+            M = np.stack([obs[n]["action_mask"] for n in names])
+            G = rng.gumbel(size=(len(names), N_ACTIONS))
+            if anchor is None:
+                B = np.zeros((len(names), N_ACTIONS), np.float32)
+                a, lp, _ = policies.act(t, X, M, G)
+                K = np.zeros(len(names))
+            else:
+                B = np.stack([prior_of[n] for n in names])
+                a, lp, logp = policies.act(t, X, M, G, B)
+                K = kl(logp, B, M)
+                kl_total += float(K.sum())
+            v = policies[t].value(X)
+            for j, n in enumerate(names):
+                tr = trajs.setdefault(n, _Traj(t))
+                tr.steps.append(
+                    _Step(
+                        X[j],
+                        M[j],
+                        int(a[j]),
+                        float(lp[j]),
+                        float(v[j]),
+                        infos[n]["time"],
+                        B[j],
+                        float(K[j]),
+                    )
+                )
+                actions[n] = int(a[j])
+            n_decisions += len(names)
+        if anchor is not None:
+            anchor.commit(batch_obs, [ACTIONS[actions[n]] for n in env.deciding])
+        obs, rewards, _, truncs, infos = env.step(actions)
+        for n, r in rewards.items():
+            if r == 0.0:
+                continue
+            open_tr = trajs.get(n)
+            if open_tr is None or not open_tr.steps:
+                dropped += r
+            else:
+                open_tr.steps[-1].r += r / reward_scale
+        for n, done in truncs.items():
+            if done and n in trajs:
+                kind = infos[n]["agent_type"]
+                trajs[n].end_value = float(policies[kind].value(obs[n]["observation"][None])[0])
+                trajs[n].end_time = infos[n]["time"]
+                n_trunc += 1
+
+    parts: dict[str, list[Samples]] = {}
+    for tr in trajs.values():
+        s = tr.steps
+        rew = np.array([x.r for x in s])
+        val = np.array([x.v for x in s])
+        tim = np.array([x.t for x in s])
+        if kl_dollars > 0 and len(s) > 1:
+            later = gamma_year ** np.diff(tim) * np.array([x.kl for x in s[1:]])
+            rew[:-1] -= kl_dollars / reward_scale * later
+        adv, ret = gae(rew, val, tim, tr.end_value, tr.end_time, gamma_year, lam)
+        parts.setdefault(tr.agent_type, []).append(
+            Samples(
+                np.stack([x.x for x in s]),
+                np.stack([x.m for x in s]),
+                np.array([x.a for x in s], np.int64),
+                np.array([x.logp for x in s], np.float32),
+                adv.astype(np.float32),
+                ret.astype(np.float32),
+                np.stack([x.prior for x in s]),
+            )
+        )
+    out = {
+        t: Samples.concat(parts[t]) if t in parts else Samples.empty(N_FEATURES)
+        for t in POLICY_TYPES
+    }
+    summary = env.model.recorder.summary()
+    stats: dict[str, Any] = {k: summary.get(k) for k in SUMMARY_KEYS}
+    stats.update(
+        world_seed=world_seed,
+        decisions=n_decisions,
+        dropped_reward=dropped,
+        unassigned_reward=env.unassigned_reward,
+        human_kl=kl_total / max(n_decisions, 1),
+    )
+    env.close()
+    return out, stats, n_trunc
+
+
+@pytest.mark.parametrize("human", [False, True], ids=["plain", "human"])
+def test_direct_rollout_matches_the_env_driven_one(human: bool, behavioral_model_dir: Path) -> None:
+    """Training rollouts skip the PettingZoo env but must give the same samples to the bit:
+    every reward credited to the same decision, the same truncation bootstraps, the same KL."""
+    from gye_abm.backends.anchor import HumanAnchor
+
+    cfg = _cfg("time.years=3")
+    pols = PolicySet.init(HIDDEN, seed=11)
+    kw: dict[str, Any] = {"years": 3, "gamma_year": 0.97, "lam": 0.95, "reward_scale": 1e5}
+    if human:
+        kw["kl_dollars"] = 1000.0
+    truncated = 0
+    for world_seed in (3, 8):
+
+        def anchor() -> Any:
+            if not human:
+                return None
+            return HumanAnchor.from_config(cfg, behavioral_model_dir, variant="mnl", lapse=1e-3)
+
+        got, got_stats = run_episode(
+            cfg, pols, world_seed=world_seed, sample_seed=4, anchor=anchor(), **kw
+        )
+        ref, ref_stats, n_trunc = _env_episode(
+            cfg, pols, world_seed=world_seed, sample_seed=4, anchor=anchor(), **kw
+        )
+        truncated += n_trunc
+        assert got_stats == ref_stats
+        for t in ref:
+            for f in Samples.FIELDS:
+                np.testing.assert_array_equal(
+                    getattr(got[t], f), getattr(ref[t], f), err_msg=f"{t}.{f}"
+                )
+        assert sum(len(s.a) for s in ref.values()) > 0
+    assert truncated > 0  # moves, turnover or the run's end were reached
 
 
 def test_ppo_trains_and_saves_a_loadable_policy(tmp_path: Path) -> None:
