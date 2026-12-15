@@ -36,7 +36,6 @@ from scipy.special import ndtr
 from gye_abm.agents.actions import Action, ActionMask, DecisionKind
 from gye_abm.agents.observation import Observation
 from gye_abm.backends.behavioral import (
-    _CUE_LEVEL,
     _EVAC_IDX,
     _STICKY,
     DELAY_CLIP_MIN,
@@ -47,8 +46,7 @@ from gye_abm.config import Config
 from gye_abm.render.features import (
     EVENT_ALTS,
     availability,
-    cues_of,
-    event_from_obs,
+    event_from_obs_batch,
     mitigation_from_obs,
 )
 from gye_abm.render.rl_features import ACTION_INDEX, N_ACTIONS, mask_vector
@@ -178,25 +176,55 @@ class HumanAnchor:
         if self._year != obs[idx[0]].year:
             self._state.clear()
             self._year = obs[idx[0]].year
-        X = np.stack([event_from_obs(obs[i]) for i in idx])
-        U = self.behavioral._event_utilities(X)
-        mu, sigma = self.behavioral._delay(X)
-        for j, i in enumerate(idx):
-            o, mask, u = obs[i], masks[i], U[j]
-            avail = availability(mask)
-            now = (o.tick or 0) * o.tick_minutes
-            level = (int(o.warning), _CUE_LEVEL[cues_of(o)])
+        u_indices: list[int] = []
+        u_pos: dict[int, int] = {}
+        eval_u_pos: list[int] = []
+        eval_pos: dict[int, int] = {}
+        meta_by_i: dict[
+            int, tuple[tuple[int, int], tuple[int, int, int | None], _Event | None, bool]
+        ] = {}
+        for i in idx:
+            o, mask = obs[i], masks[i]
+            level = (int(o.warning), 2 if o.flames_visible else 1 if o.smoke_visible else 0)
             key = (o.agent_id, o.year, o.event_index)
             st = self._state.get(key)
             escalated = st is not None and (level[0] > st.level[0] or level[1] > st.level[1])
-            if st is None or (self.behavioral.reevaluate and escalated):
-                P[i, _EVENT_TO_ACTION] = _softmax(u, avail)
+            eval_now = st is None or (self.behavioral.reevaluate and escalated)
+            meta_by_i[i] = (level, key, st, eval_now)
+            if eval_now:
+                pos = len(u_indices)
+                u_indices.append(i)
+                u_pos[i] = pos
+                eval_pos[i] = len(eval_u_pos)
+                eval_u_pos.append(pos)
+            elif st is not None and not (st.action in _STICKY and st.action in mask):
+                u_pos[i] = len(u_indices)
+                u_indices.append(i)
+        U_sub = (
+            self.behavioral._event_utilities(X_u := event_from_obs_batch(obs, u_indices))
+            if u_indices
+            else None
+        )
+        if eval_u_pos:
+            assert U_sub is not None
+            mu_sub, sigma = self.behavioral._delay(X_u[eval_u_pos])
+        else:
+            mu_sub, sigma = None, 0.0
+        for i in idx:
+            o, mask = obs[i], masks[i]
+            level, key, st, eval_now = meta_by_i[i]
+            now = (o.tick or 0) * o.tick_minutes
+            if eval_now:
+                assert U_sub is not None and mu_sub is not None
+                avail = availability(mask)
+                P[i, _EVENT_TO_ACTION] = _softmax(U_sub[u_pos[i]], avail)
                 if st is None:
                     st = self._state[key] = _Event(level, Action.WAIT_AND_SEE)
                 else:
                     st.level = (max(level[0], st.level[0]), max(level[1], st.level[1]))
-                st.draws.append((now, float(mu[j]), sigma))
+                st.draws.append((now, float(mu_sub[eval_pos[i]]), sigma))
                 continue
+            assert st is not None
             if st.action in _STICKY and st.action in mask:
                 P[i, ACTION_INDEX[st.action]] = 1.0
                 continue
@@ -205,10 +233,13 @@ class HumanAnchor:
             before = _survival(st.draws, st.checked)
             stay = _survival(st.draws, upto) / before if before > 1e-12 else 0.0
             st.checked = upto
+            avail = availability(mask)
             ev_avail = avail[_EVAC_IDX]
             if not ev_avail.any():
                 stay = 1.0
             else:
+                assert U_sub is not None
+                u = U_sub[u_pos[i]]
                 P[i, _EVENT_TO_ACTION[_EVAC_IDX]] = (1.0 - stay) * _softmax(u[_EVAC_IDX], ev_avail)
             wait = st.action if st.action in mask else Action.WAIT_AND_SEE
             if wait not in mask:

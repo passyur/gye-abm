@@ -58,6 +58,20 @@ from gye_abm.render.yearly import (
 
 FORMAT_VERSION = 1
 MNL_FILE, GBT_FILE, MANIFEST_FILE = "mnl.json", "gbt.pkl", "manifest.json"
+_GBT_SMALL_BATCH = 2048
+_CACHE_LIMIT = 16
+_GBT_CACHE: dict[str, GBT] = {}
+_MNL_CACHE: dict[str, tuple[MNL, MNL, Linear, MNL | None, MNL | None]] = {}
+
+
+def _gbt_raw_predict(est: Any, X_no_const: np.ndarray) -> np.ndarray | None:
+    """Single-threaded fast path for small-batch HistGradientBoosting inference."""
+    if X_no_const.shape[0] >= _GBT_SMALL_BATCH:
+        return None
+    fn = getattr(est, "_raw_predict", None)
+    if fn is None:
+        return None
+    return np.asarray(fn(np.ascontiguousarray(X_no_const, dtype=np.float64), n_threads=1))
 
 
 # ------------------------------------------------------------------------ MNL
@@ -336,19 +350,34 @@ class GBT:
     event_classes: tuple[int, ...]
 
     def mit_utilities(self, X: np.ndarray) -> np.ndarray:
-        p = np.clip(self.mit.predict_proba(X[:, 1:])[:, 1], 1e-6, 1 - 1e-6)
+        X1 = np.atleast_2d(X)[:, 1:]
+        raw = _gbt_raw_predict(self.mit, X1)
+        if raw is not None and hasattr(self.mit, "_loss"):
+            p1 = self.mit._loss.predict_proba(raw)[:, 1]
+        else:
+            p1 = self.mit.predict_proba(X1)[:, 1]
+        p = np.clip(p1, 1e-6, 1 - 1e-6)
         return np.log(p / (1 - p))
 
     def event_utilities(self, X: np.ndarray) -> np.ndarray:
         """(n, J) log-probabilities over EVENT_ALTS (unseen classes get -inf)."""
-        P = self.event.predict_proba(np.atleast_2d(X)[:, 1:])
+        X1 = np.atleast_2d(X)[:, 1:]
+        raw = _gbt_raw_predict(self.event, X1)
+        if raw is not None and hasattr(self.event, "_loss"):
+            P = self.event._loss.predict_proba(raw)
+        else:
+            P = self.event.predict_proba(X1)
         out = np.full((P.shape[0], len(EVENT_ALTS)), -np.inf)
         with np.errstate(divide="ignore"):
             out[:, list(self.event_classes)] = np.log(P)
         return out
 
     def delay_mean(self, X: np.ndarray) -> np.ndarray:
-        return np.asarray(self.delay.predict(np.atleast_2d(X)[:, 1:]))
+        X1 = np.atleast_2d(X)[:, 1:]
+        raw = _gbt_raw_predict(self.delay, X1)
+        if raw is not None:
+            return np.asarray(raw).ravel()
+        return np.asarray(self.delay.predict(X1))
 
 
 def _weighted_sd(x: np.ndarray, w: np.ndarray) -> float:
@@ -453,24 +482,47 @@ class BehavioralModels:
                 f"({meta.get('renderer_fingerprint')}); this code renders "
                 f"{RENDERER_VERSION} ({renderer_fingerprint()}). Refit the model."
             )
+        raw_files: dict[str, bytes] = {}
         for f, h in meta["files"].items():
-            if hashlib.sha256((directory / f).read_bytes()).hexdigest() != h:
+            blob = (directory / f).read_bytes()
+            if hashlib.sha256(blob).hexdigest() != h:
                 raise ValueError(f"{directory / f} does not match the hash in its manifest")
-        d = json.loads((directory / MNL_FILE).read_text())
+            raw_files[f] = blob
+        mnl_hash = meta["files"][MNL_FILE]
+        cached_mnl = _MNL_CACHE.get(mnl_hash)
+        if cached_mnl is None:
+            d = json.loads(raw_files[MNL_FILE].decode())
+            mit = MNL.from_json(d["mit"])
+            ev = MNL.from_json(d["event"])
+            delay = Linear.from_json(d["delay"])
+            ins = MNL.from_json(d["insurance"]) if "insurance" in d else None
+            mov = MNL.from_json(d["moving"]) if "moving" in d else None
+            for obj in (mit, ev, ins, mov):
+                if obj is not None:
+                    obj.coef.flags.writeable = False
+                    obj.se.flags.writeable = False
+                    if obj.cov is not None:
+                        obj.cov.flags.writeable = False
+            delay.coef.flags.writeable = False
+            delay.se.flags.writeable = False
+            cached_mnl = (mit, ev, delay, ins, mov)
+            if len(_MNL_CACHE) >= _CACHE_LIMIT:
+                _MNL_CACHE.clear()
+            _MNL_CACHE[mnl_hash] = cached_mnl
+        mit, ev, delay, ins, mov = cached_mnl
         gbt = None
-        if GBT_FILE in meta["files"]:
-            # only after the hash check above; these files are produced by fit/ locally
-            gbt = pickle.loads((directory / GBT_FILE).read_bytes())
-        elif need_gbt:
-            raise ValueError(f"{directory} has no GBT model")
-        return cls(
-            MNL.from_json(d["mit"]),
-            MNL.from_json(d["event"]),
-            Linear.from_json(d["delay"]),
-            gbt,
-            meta,
-            *(MNL.from_json(d[k]) if k in d else None for k in ("insurance", "moving")),
-        )
+        if need_gbt:
+            if GBT_FILE not in meta["files"]:
+                raise ValueError(f"{directory} has no GBT model")
+            gbt_hash = meta["files"][GBT_FILE]
+            gbt = _GBT_CACHE.get(gbt_hash)
+            if gbt is None:
+                # only after the hash check above; these files are produced by fit/ locally
+                gbt = pickle.loads(raw_files[GBT_FILE])
+                if len(_GBT_CACHE) >= _CACHE_LIMIT:
+                    _GBT_CACHE.clear()
+                _GBT_CACHE[gbt_hash] = gbt
+        return cls(mit, ev, delay, gbt, meta, ins, mov)
 
 
 def _fit_yes_no(

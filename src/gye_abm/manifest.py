@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import platform
@@ -43,7 +44,8 @@ def git_commit(cwd: Path | None = None) -> dict[str, Any]:
         return {"sha": None, "dirty": None}
 
 
-def package_versions() -> dict[str, str | None]:
+@functools.cache
+def _cached_package_versions() -> dict[str, str | None]:
     out: dict[str, str | None] = {}
     for p in TRACKED_PACKAGES:
         try:
@@ -51,6 +53,20 @@ def package_versions() -> dict[str, str | None]:
         except metadata.PackageNotFoundError:
             out[p] = None
     return out
+
+
+@functools.cache
+def _cached_platform() -> str:
+    return platform.platform()
+
+
+@functools.cache
+def _cached_hostname() -> str:
+    return socket.gethostname()
+
+
+def package_versions() -> dict[str, str | None]:
+    return dict(_cached_package_versions())
 
 
 def config_hash(cfg: Config) -> str:
@@ -73,8 +89,8 @@ def build_manifest(
         "config": cfg.model_dump(mode="json"),
         "git": git or git_commit(Path(__file__).parent),
         "python": sys.version,
-        "platform": platform.platform(),
-        "hostname": socket.gethostname(),
+        "platform": _cached_platform(),
+        "hostname": _cached_hostname(),
         "packages": package_versions(),
         "seeds": {"master": cfg.seed, "streams": Seeds(cfg.seed).child_seeds()},
         # Filled in by the LLM / behavioral / RL backends once they exist.

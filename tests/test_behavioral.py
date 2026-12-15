@@ -242,6 +242,33 @@ def test_model_files_round_trip(behavioral_model_dir: Path) -> None:
     assert m.mit.converged and m.event.converged
 
 
+def test_lazy_gbt_loading_and_small_batch_fast_path(behavioral_model_dir: Path) -> None:
+    m_mnl = BehavioralModels.load(behavioral_model_dir, need_gbt=False)
+    assert m_mnl.gbt is None
+    m_gbt = BehavioralModels.load(behavioral_model_dir, need_gbt=True)
+    assert m_gbt.gbt is not None
+    gbt = m_gbt.gbt
+    # Verify single-thread small-batch GBT path matches sklearn predict_proba / predict
+    x_ev = np.stack([F.event_from_obs(_event_obs(i, 1)) for i in range(12)])
+    x1 = x_ev[:, 1:]
+    u_fast = gbt.event_utilities(x_ev)
+    p_ref = gbt.event.predict_proba(x1)
+    with np.errstate(divide="ignore"):
+        expected = np.full_like(u_fast, -np.inf)
+        expected[:, list(gbt.event_classes)] = np.log(p_ref)
+    np.testing.assert_allclose(u_fast, expected, rtol=1e-12, atol=1e-12)
+    d_fast = gbt.delay_mean(x_ev)
+    d_ref = gbt.delay.predict(x1)
+    np.testing.assert_allclose(d_fast, d_ref, rtol=1e-12, atol=1e-12)
+    # Also check mitigation fast path (same const-column drop)
+    n_mit_cols = gbt.mit.n_features_in_ + 1
+    x_mit = np.ones((8, n_mit_cols), dtype=float)
+    x_mit[:, 1:] = np.random.default_rng(0).standard_normal((8, n_mit_cols - 1))
+    m_fast = gbt.mit_utilities(x_mit)
+    p1 = np.clip(gbt.mit.predict_proba(x_mit[:, 1:])[:, 1], 1e-6, 1 - 1e-6)
+    np.testing.assert_allclose(m_fast, np.log(p1 / (1 - p1)), rtol=1e-12, atol=1e-12)
+
+
 def test_model_refit_is_reproducible(behavioral_model_dir: Path, tmp_path: Path) -> None:
     cfg = load_config(overrides=["truth.n_respondents=1200"])
     models, *_ = fit_on_truth(cfg, gbt=False, out=tmp_path / "again")

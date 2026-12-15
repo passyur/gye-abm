@@ -29,6 +29,7 @@ cannot respond to what it was never told about; :func:`blind_spots` says what th
 
 from __future__ import annotations
 
+import functools
 import hashlib
 from collections.abc import Iterable, Sequence
 
@@ -321,9 +322,53 @@ def event_from_obs(o: Observation) -> np.ndarray:
     )
 
 
+def event_from_obs_batch(obs: Sequence[Observation], indices: Sequence[int]) -> np.ndarray:
+    """Build the (len(indices), len(EVENT_FEATURES)) feature matrix directly without temp dicts."""
+    n = len(indices)
+    X = np.zeros((n, len(EVENT_FEATURES)), dtype=np.float64)
+    if n == 0:
+        return X
+    X[:, 0] = 1.0
+    for row, idx in enumerate(indices):
+        o = obs[idx]
+        w = o.warning
+        if w == WarningLevel.READY:
+            X[row, 1] = 1.0
+        elif w == WarningLevel.SET:
+            X[row, 2] = 1.0
+        elif w == WarningLevel.GO:
+            X[row, 3] = 1.0
+        if o.flames_visible:
+            X[row, 5] = 1.0
+        elif o.smoke_visible:
+            X[row, 4] = 1.0
+        X[row, 6] = o.share_neighbors_evacuated
+        p = o.profile
+        if p.prior_fire_exp:
+            X[row, 7] = 1.0
+        at = p.agent_type
+        if at == "tourist":
+            X[row, 8] = 1.0
+        elif at == "renter":
+            X[row, 9] = 1.0
+        elif at == "second_home":
+            X[row, 10] = 1.0
+        X[row, 11] = float(p.risk_perception) - 3.0
+        if p.mobility_limit:
+            X[row, 12] = 1.0
+    return X
+
+
+@functools.lru_cache(maxsize=256)
+def _availability_cached(mask: ActionMask) -> np.ndarray:
+    arr = np.array([a in mask for a in EVENT_ALTS], dtype=bool)
+    arr.flags.writeable = False
+    return arr
+
+
 def availability(mask: ActionMask) -> np.ndarray:
     """Boolean vector over :data:`EVENT_ALTS`."""
-    return np.array([a in mask for a in EVENT_ALTS])
+    return _availability_cached(mask)
 
 
 def event_from_survey(

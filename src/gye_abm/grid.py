@@ -23,11 +23,10 @@ import argparse
 import hashlib
 import json
 import logging
-import os
 import re
 import time
 from collections.abc import Sequence
-from concurrent.futures import as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +38,12 @@ from scipy.stats import qmc
 
 from gye_abm.config import TemplateName, WeatherName, load_config
 from gye_abm.manifest import git_commit
-from gye_abm.parallel import process_pool
+from gye_abm.parallel import (
+    available_cpus,
+    configure_worker_threads,
+    detect_rank_shard,
+    process_pool,
+)
 
 log = logging.getLogger("gye_abm.grid")
 
@@ -321,6 +325,19 @@ def plan_hash(g: GridConfig) -> str | None:
     return _file_hash(p)
 
 
+def _filter_done(
+    g: GridConfig, out: Path, cells: list[dict[str, Any]], *, want_done: bool
+) -> list[dict[str, Any]]:
+    def _is_done(c: dict[str, Any]) -> bool:
+        return cell_done(cell_dir(g, out, c), c["spec_hash"])
+
+    if len(cells) > 256:
+        with ThreadPoolExecutor(max_workers=min(16, available_cpus())) as io_pool:
+            flags = list(io_pool.map(_is_done, cells))
+        return [c for c, ok in zip(cells, flags, strict=True) if ok is want_done]
+    return [c for c in cells if _is_done(c) is want_done]
+
+
 def run_grid(
     g: GridConfig,
     out: Path,
@@ -337,7 +354,7 @@ def run_grid(
     extra = {"analysis_plan": {"path": g.plan, "sha256": plan_hash(g)}}
     prepare(g, out, jobs)
     cells = plan_cells(g, out)[shard[0] :: shard[1]]
-    todo = [c for c in cells if force or not cell_done(cell_dir(g, out, c), c["spec_hash"])]
+    todo = cells if force else _filter_done(g, out, cells, want_done=False)
     log.info("%s: %d of %d cells to run", g.name, len(todo), len(cells))
     if not todo:
         return 0
@@ -347,7 +364,7 @@ def run_grid(
     logging.getLogger("gye_abm").setLevel(logging.WARNING)  # not one line per run
     # A fresh pool per batch, not max_tasks_per_child: in Python 3.12 that option can
     # deadlock once every worker has retired (it did, at 14 workers x 500 cells).
-    batch = (jobs or os.cpu_count() or 1) * CELLS_PER_WORKER
+    batch = (jobs or available_cpus()) * CELLS_PER_WORKER
     i = 0
     for start in range(0, len(work), batch):
         with process_pool(jobs) as ex:
@@ -377,27 +394,45 @@ def collect(g: GridConfig, out: Path) -> dict[str, Path]:
 
     Cells whose spec no longer matches the grid are left out and counted."""
     cells = plan_cells(g, out)
-    ok = [c for c in cells if cell_done(cell_dir(g, out, c), c["spec_hash"])]
+    ok = _filter_done(g, out, cells, want_done=True)
     log.info("%s: collecting %d of %d cells", g.name, len(ok), len(cells))
     if not ok:
         raise RuntimeError(f"grid {g.name} has no finished cells under {out}")
     # "backend" in the raw table is the engine's name; the grid's label replaces it
     drop = {"seed", "backend", "policy", "template", "weather"}
     paths = {}
-    for table in [t for t in g.tables if t != "decisions"]:
-        frames = []
-        for c in ok:
-            p = cell_dir(g, out, c) / f"{table}.parquet"
-            if not p.exists():
-                continue  # e.g. no regret rows in a run without fires
-            df = pl.read_parquet(p)
-            tags = [pl.lit(c[k]).alias(k) for k in (*KEYS, "in_domain")]
-            frames.append(df.drop([x for x in drop if x in df.columns]).select(*tags, pl.all()))
-        if not frames:
-            continue
-        paths[table] = out / g.name / f"{table}.parquet"
-        pl.concat(frames, how="diagonal_relaxed").write_parquet(paths[table])
-    runs = [json.loads((cell_dir(g, out, c) / "manifest.json").read_text()) | {"_c": c} for c in ok]
+    io_workers = min(16, available_cpus()) if len(ok) > 32 else 1
+
+    def _read_table_cell(args: tuple[str, dict[str, Any]]) -> pl.DataFrame | None:
+        table_name, c = args
+        p = cell_dir(g, out, c) / f"{table_name}.parquet"
+        if not p.exists():
+            return None  # e.g. no regret rows in a run without fires
+        df = pl.read_parquet(p)
+        tags = [pl.lit(c[k]).alias(k) for k in (*KEYS, "in_domain")]
+        return df.drop([x for x in drop if x in df.columns]).select(*tags, pl.all())
+
+    def _read_manifest_cell(c: dict[str, Any]) -> dict[str, Any]:
+        return json.loads((cell_dir(g, out, c) / "manifest.json").read_text()) | {"_c": c}
+
+    if io_workers > 1:
+        with ThreadPoolExecutor(max_workers=io_workers) as io_pool:
+            for table in [t for t in g.tables if t != "decisions"]:
+                raw_frames = list(io_pool.map(_read_table_cell, [(table, c) for c in ok]))
+                frames = [f for f in raw_frames if f is not None]
+                if not frames:
+                    continue
+                paths[table] = out / g.name / f"{table}.parquet"
+                pl.concat(frames, how="diagonal_relaxed").write_parquet(paths[table])
+            runs = list(io_pool.map(_read_manifest_cell, ok))
+    else:
+        for table in [t for t in g.tables if t != "decisions"]:
+            frames = [f for c in ok if (f := _read_table_cell((table, c))) is not None]
+            if not frames:
+                continue
+            paths[table] = out / g.name / f"{table}.parquet"
+            pl.concat(frames, how="diagonal_relaxed").write_parquet(paths[table])
+        runs = [_read_manifest_cell(c) for c in ok]
     cost = pl.DataFrame(
         [
             {
@@ -438,9 +473,11 @@ def collect(g: GridConfig, out: Path) -> dict[str, Path]:
 
 
 def _shard(text: str) -> tuple[int, int]:
+    if text == "auto":
+        return detect_rank_shard()
     i, n = (int(x) for x in text.split("/"))
     if not 0 <= i < n:
-        raise argparse.ArgumentTypeError("shard must be i/n with 0 <= i < n")
+        raise argparse.ArgumentTypeError("shard must be i/n with 0 <= i < n, or 'auto'")
     return i, n
 
 
@@ -455,8 +492,8 @@ def main(argv: list[str] | None = None) -> None:
         help="Machine-specific override (server URL, cache path); not part of a cell's identity.",
     )
     ap.add_argument("--out", type=Path, default=Path("runs/grids"))
-    ap.add_argument("--jobs", type=int, default=os.cpu_count())
-    ap.add_argument("--shard", type=_shard, default=(0, 1), metavar="i/n")
+    ap.add_argument("--jobs", type=int, default=available_cpus())
+    ap.add_argument("--shard", type=_shard, default=(0, 1), metavar="i/n|auto")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--count", action="store_true", help="Print the number of cells and exit.")
     ap.add_argument("--prepare-only", action="store_true", help="Only fit per-variant models.")
@@ -464,8 +501,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--no-collect", action="store_true", help="For Slurm array tasks.")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    for v in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "POLARS_MAX_THREADS"):
-        os.environ.setdefault(v, "1")
+    configure_worker_threads()
     g = load_grid(args.config, args.overrides)
     out = args.out.resolve()
     if args.count:

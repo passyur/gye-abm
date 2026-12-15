@@ -23,17 +23,32 @@ that led there. The critic therefore values a state net of later penalties.
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
+from gye_abm.agents.actions import ActionMask, DecisionKind
+from gye_abm.agents.household import Household
+from gye_abm.agents.observation import Observation
 from gye_abm.backends.anchor import HumanAnchor, kl
+from gye_abm.backends.base import BaseBackend, Decision, RngArg
 from gye_abm.config import Config
-from gye_abm.render.rl_features import ACTIONS, IDLE_ACTION, N_ACTIONS
-from gye_abm.rl.env import GYEParallelEnv
+from gye_abm.render.rl_features import (
+    ACTIONS,
+    N_ACTIONS,
+    N_FEATURES,
+    mask_vector,
+    rl_obs,
+    rl_obs_batch,
+)
+from gye_abm.rl.env import TRUNCATING_EXITS, decision_time
 from gye_abm.rl.policy import TYPES, PolicySet
+
+_CFG_CACHE_LIMIT = 32
+_CFG_CACHE: dict[str, Config] = {}
 
 SUMMARY_KEYS = (
     "reward_total",
@@ -139,70 +154,133 @@ def run_episode(
     anchor: HumanAnchor | None = None,
     kl_dollars: float = 0.0,
 ) -> tuple[dict[str, Samples], dict[str, Any]]:
-    env = GYEParallelEnv(cfg, years=years)
+    from gye_abm.model import GYEModel
+
+    out_cfg = cfg.output.model_copy(update={"decision_log": "none", "agent_snapshots": False})
+    ecfg = cfg.model_copy(
+        update={
+            "output": out_cfg,
+            "time": cfg.time.model_copy(update={"years": int(years)}),
+            "seed": int(world_seed),
+        }
+    )
     rng = np.random.default_rng(sample_seed)
-    trajs: dict[str, _Traj] = {}
+    trajs: dict[int, _Traj] = {}
+    seen_agents: dict[int, Household] = {}
+    live_prev: dict[int, Household] = {}
     dropped = 0.0
+    unassigned = 0.0
     n_decisions = 0
     kl_total = 0.0
-    obs, infos = env.reset(seed=world_seed)
-    while env.agents:
-        actions = dict.fromkeys(env.agents, IDLE_ACTION)
-        by_type: dict[str, list[str]] = defaultdict(list)
-        for n in env.deciding:
-            by_type[infos[n]["agent_type"]].append(n)
-        batch_obs, batch_masks = env.batch
-        prior_of: dict[str, np.ndarray] = {}
-        if anchor is not None:
-            prior_of = dict(
-                zip(env.deciding, anchor.log_probs(batch_obs, batch_masks), strict=True)
-            )
-        for t, names in by_type.items():
-            X = np.stack([obs[n]["observation"] for n in names])
-            M = np.stack([obs[n]["action_mask"] for n in names])
-            G = rng.gumbel(size=(len(names), N_ACTIONS))
-            if anchor is None:
-                B = np.zeros((len(names), N_ACTIONS), np.float32)
-                a, lp, _ = policies.act(t, X, M, G)
-                K = np.zeros(len(names))
-            else:
-                B = np.stack([prior_of[n] for n in names])
-                a, lp, logp = policies.act(t, X, M, G, B)
-                K = kl(logp, B, M)
-                kl_total += float(K.sum())
-            v = policies[t].value(X)
-            for j, n in enumerate(names):
-                tr = trajs.setdefault(n, _Traj(t))
-                tr.steps.append(
-                    _Step(
-                        X[j],
-                        M[j],
-                        int(a[j]),
-                        float(lp[j]),
-                        float(v[j]),
-                        infos[n]["time"],
-                        B[j],
-                        float(K[j]),
+    max_ticks = ecfg.event.max_ticks
+
+    def drain_and_credit(model: GYEModel, t_now: float, *, is_done: bool = False) -> None:
+        nonlocal dropped, unassigned, live_prev
+        pending, exits = model.reward.drain()
+        exited = {e.agent_id: e.reason for e in exits}
+        live: dict[int, Household] = {}
+        for s in sorted(model.residents):
+            a = model.residents[s]
+            if a.unique_id not in exited:
+                live[a.unique_id] = a
+        for a in model.tourists:
+            if a.unique_id not in exited:
+                live[a.unique_id] = a
+        if is_done:
+            live = {aid: a for aid, a in live.items() if aid in live_prev}
+        gone = {aid: exited.get(aid, "removed") for aid in live_prev if aid not in live}
+        for aid, a in live.items():
+            seen_agents[aid] = a
+
+        # Compute neighbor mitigation share once per drain if any agent needs a bootstrap value.
+        to_bootstrap: list[tuple[int, Household]] = []
+        if is_done:
+            for aid, a in live.items():
+                if aid in trajs:
+                    to_bootstrap.append((aid, a))
+        for aid, reason in gone.items():
+            if reason in TRUNCATING_EXITS and aid in trajs:
+                to_bootstrap.append((aid, seen_agents[aid]))
+        if to_bootstrap:
+            mit_share = model._share(model._struct_adj, model.struct_ds >= 1)
+            for aid, a in to_bootstrap:
+                kind = DecisionKind.MITIGATION if a.agent_type != "tourist" else DecisionKind.EVENT
+                o = model._obs(a, kind, share_neighbors_mitigated=float(mit_share[a.slot]))
+                trajs[aid].end_value = float(policies[a.agent_type].value(rl_obs(o)[None])[0])
+                trajs[aid].end_time = t_now
+
+        for aid, r in pending.items():
+            if aid not in live and aid not in gone:
+                unassigned += r
+            elif r != 0.0:
+                open_tr = trajs.get(aid)
+                if open_tr is None or not open_tr.steps:
+                    dropped += r  # charged before the agent's first decision
+                else:
+                    open_tr.steps[-1].r += r / reward_scale
+        live_prev = {} if is_done else live
+
+    class _DirectRolloutBackend(BaseBackend):
+        name = "rl_env"
+
+        def decide(
+            self, obs: Observation, mask: ActionMask, rng_arg: np.random.Generator
+        ) -> Decision:
+            return self.decide_batch([obs], [mask], [rng_arg])[0]
+
+        def decide_batch(
+            self, batch_obs: list[Observation], batch_masks: list[ActionMask], _rngs: RngArg
+        ) -> list[Decision]:
+            nonlocal n_decisions, kl_total
+            t_now = decision_time(batch_obs[0], max_ticks)
+            drain_and_credit(model, t_now, is_done=False)
+            by_type: dict[str, list[int]] = defaultdict(list)
+            for idx, o in enumerate(batch_obs):
+                by_type[o.profile.agent_type].append(idx)
+            priors = anchor.log_probs(batch_obs, batch_masks) if anchor is not None else None
+            X_all = rl_obs_batch(batch_obs)
+            M_all = np.asarray([mask_vector(m) for m in batch_masks], dtype=np.int8)
+            chosen_idx = [0] * len(batch_obs)
+            for t, idxs in by_type.items():
+                X = X_all[idxs]
+                M = M_all[idxs]
+                G = rng.gumbel(size=(len(idxs), N_ACTIONS))
+                if priors is None:
+                    B = np.zeros((len(idxs), N_ACTIONS), np.float32)
+                    a, lp, _ = policies.act(t, X, M, G)
+                    K = np.zeros(len(idxs))
+                else:
+                    B = priors[idxs]
+                    a, lp, logp = policies.act(t, X, M, G, B)
+                    K = kl(logp, B, M)
+                    kl_total += float(K.sum())
+                v = policies[t].value(X)
+                for j, i in enumerate(idxs):
+                    aid = batch_obs[i].agent_id
+                    tr = trajs.setdefault(aid, _Traj(t))
+                    tr.steps.append(
+                        _Step(
+                            X[j],
+                            M[j],
+                            int(a[j]),
+                            float(lp[j]),
+                            float(v[j]),
+                            t_now,
+                            B[j],
+                            float(K[j]),
+                        )
                     )
-                )
-                actions[n] = int(a[j])
-            n_decisions += len(names)
-        if anchor is not None:
-            anchor.commit(batch_obs, [ACTIONS[actions[n]] for n in env.deciding])
-        obs, rewards, _, truncs, infos = env.step(actions)
-        for n, r in rewards.items():
-            if r == 0.0:
-                continue
-            open_tr = trajs.get(n)
-            if open_tr is None or not open_tr.steps:
-                dropped += r  # charged before the agent's first decision
-            else:
-                open_tr.steps[-1].r += r / reward_scale
-        for n, done in truncs.items():
-            if done and n in trajs:
-                kind = infos[n]["agent_type"]
-                trajs[n].end_value = float(policies[kind].value(obs[n]["observation"][None])[0])
-                trajs[n].end_time = infos[n]["time"]
+                    chosen_idx[i] = int(a[j])
+                n_decisions += len(idxs)
+            acts = [ACTIONS[i] for i in chosen_idx]
+            if anchor is not None:
+                anchor.commit(batch_obs, acts)
+            return [Decision(act, meta={"source": "rl_env"}) for act in acts]
+
+    model = GYEModel(ecfg, backend=_DirectRolloutBackend())
+    model.reward.track_agents = True
+    model.run()
+    drain_and_credit(model, float(model.year), is_done=True)
 
     parts: dict[str, list[Samples]] = defaultdict(list)
     for tr in trajs.values():
@@ -225,24 +303,30 @@ def run_episode(
                 np.stack([x.prior for x in s]),
             )
         )
-    nf = int(next(iter(obs.values()))["observation"].shape[0]) if obs else 0
-    out = {t: Samples.concat(parts[t]) if parts[t] else Samples.empty(nf) for t in TYPES}
-    summary = env.model.recorder.summary()
+    out = {t: Samples.concat(parts[t]) if parts[t] else Samples.empty(N_FEATURES) for t in TYPES}
+    summary = model.recorder.summary()
     stats: dict[str, Any] = {k: summary.get(k) for k in SUMMARY_KEYS}
     stats.update(
         world_seed=world_seed,
         decisions=n_decisions,
         dropped_reward=dropped,
-        unassigned_reward=env.unassigned_reward,
+        unassigned_reward=unassigned,
         human_kl=kl_total / max(n_decisions, 1),
     )
-    env.close()
     return out, stats
 
 
 def rollout_worker(job: dict[str, Any]) -> tuple[dict[str, Samples], dict[str, Any]]:
     """Process-pool entry point: rebuild config and policy, play one episode."""
-    cfg = Config.model_validate(job["cfg"])
+    cfg_key = job.get("cfg_key")
+    if cfg_key is None:
+        cfg_key = json.dumps(job["cfg"], sort_keys=True)
+    cfg = _CFG_CACHE.get(cfg_key)
+    if cfg is None:
+        cfg = Config.model_validate(job["cfg"])
+        if len(_CFG_CACHE) >= _CFG_CACHE_LIMIT:
+            _CFG_CACHE.clear()
+        _CFG_CACHE[cfg_key] = cfg
     pols = PolicySet.from_arrays(job["arrays"], tuple(job["hidden"]), {})
     h = job.get("human")
     anchor = (

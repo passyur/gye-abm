@@ -22,7 +22,9 @@ encoding they were trained on, so version 1 policies still run as they did.
 
 from __future__ import annotations
 
+import functools
 import hashlib
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -42,6 +44,10 @@ KINDS = (DecisionKind.MITIGATION, DecisionKind.INSURANCE, DecisionKind.TENURE, D
 TYPES = ("homeowner", "renter", "second_home", "tourist")
 WEATHERS = ("normal", "dry", "extreme")
 PRICED = (Action.DS_BASIC, Action.DS_FULL, Action.HARDEN, Action.GO_BAG)
+_PRICED_KEYS = tuple(str(a) for a in PRICED)
+_KIND_COL = {k: i for i, k in enumerate(KINDS)}
+_TYPE_COL = {t: 4 + i for i, t in enumerate(TYPES)}
+_WEATHER_COL = {w: 45 + i for i, w in enumerate(WEATHERS)}
 DIST_SCALE_CELLS = 30.0
 POLICY_FEATURES = (
     "pol_subsidy",
@@ -103,10 +109,6 @@ def rl_fingerprint(version: str = RL_RENDERER_VERSION) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
-def _clip(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
-    return float(min(max(x, lo), hi))
-
-
 def visible_policies(agent_type: str, kind: DecisionKind) -> frozenset[str]:
     """Policy inputs that can change this agent's own costs or options at this decision.
 
@@ -123,94 +125,211 @@ def visible_policies(agent_type: str, kind: DecisionKind) -> frozenset[str]:
     return frozenset({"pol_subsidy", "pol_insurance_discount", "pol_code_p"})
 
 
-def _policy_inputs(o: Observation, version: str) -> list[float]:
+def _fill_rl_row(out: np.ndarray, row: int, o: Observation, gated: bool) -> None:
+    """Write one observation into ``out[row]``. Columns are hard-coded in
+    :data:`RL_FEATURES` order and the gating repeats :func:`visible_policies`;
+    tests/test_rl.py checks this against the original encoder, so update both."""
+    p = o.profile
+    kind = o.kind
+    out[row, _KIND_COL[kind]] = 1.0
+    at = p.agent_type
+    tcol = _TYPE_COL.get(at)
+    if tcol is not None:
+        out[row, tcol] = 1.0
+
+    inc_raw = o.income
+    income = inc_raw if inc_raw > 1.0 else 1.0
+    x = inc_raw / 100_000.0
+    out[row, 8] = 0.0 if x < 0.0 else (3.0 if x > 3.0 else x)
+    x = (p.group_size or p.hh_size) / 5.0
+    out[row, 9] = 0.0 if x < 0.0 else (2.0 if x > 2.0 else x)
+    x = p.years_in_area / 20.0
+    out[row, 10] = 0.0 if x < 0.0 else (2.0 if x > 2.0 else x)
+    if p.prior_fire_exp:
+        out[row, 11] = 1.0
+    out[row, 12] = (p.risk_perception - 3.0) / 2.0
+    if p.mobility_limit:
+        out[row, 13] = 1.0
+    if p.has_vehicle:
+        out[row, 14] = 1.0
+    if p.lease_years:
+        x = p.lease_years / 5.0
+        out[row, 15] = 0.0 if x < 0.0 else (1.0 if x > 1.0 else x)
+    if p.share_present:
+        out[row, 16] = p.share_present
+    if p.property_manager:
+        out[row, 17] = 1.0
+    if p.familiarity:
+        out[row, 18] = p.familiarity / 5.0
+    if p.lodging_type == "camp":
+        out[row, 19] = 1.0
+
+    out[row, 20] = o.ds_level / 2.0
+    if o.hardened:
+        out[row, 21] = 1.0
+    if o.go_bag:
+        out[row, 22] = 1.0
+    if o.insured:
+        out[row, 23] = 1.0
+    if o.insurable:
+        out[row, 24] = 1.0
+    if o.prepared:
+        out[row, 25] = 1.0
+    if o.defending:
+        out[row, 26] = 1.0
+    if o.lost_home_this_year:
+        out[row, 27] = 1.0
+
+    prices = o.prices
+    if prices:
+        for k_i, pkey in enumerate(_PRICED_KEYS):
+            val = prices.get(pkey, 0.0)
+            if val:
+                x = val / income
+                out[row, 28 + k_i] = 0.0 if x < 0.0 else (2.0 if x > 2.0 else x)
+
+    if not (gated and kind is DecisionKind.EVENT):
+        premium = o.premium
+        saving = premium - o.premium_if_mitigated
+        if premium:
+            x = 10.0 * premium / income
+            out[row, 32] = 0.0 if x < 0.0 else (3.0 if x > 3.0 else x)
+        if saving:
+            x = 10.0 * saving / income
+            out[row, 33] = -1.0 if x < -1.0 else (1.0 if x > 1.0 else x)
+
+    mem = o.memory
+    if mem:
+        n_fire = n_warn = n_evac = 0
+        caught = lost = False
+        max_fire = -1_000_000_000
+        for m in mem:
+            mk = m.kind
+            if mk == "fire_nearby":
+                n_fire += 1
+                if m.year > max_fire:
+                    max_fire = m.year
+            elif mk == "warned":
+                n_warn += 1
+            elif mk == "evacuated":
+                n_evac += 1
+            elif mk == "caught":
+                caught = True
+            elif mk == "lost_home":
+                lost = True
+        if n_fire:
+            x = n_fire / 3.0
+            out[row, 34] = 2.0 if x > 2.0 else x
+            x = (o.year - max_fire) / 10.0
+            out[row, 39] = 0.0 if x < 0.0 else (1.0 if x > 1.0 else x)
+        else:
+            out[row, 39] = 1.0
+        if n_warn:
+            x = n_warn / 3.0
+            out[row, 35] = 2.0 if x > 2.0 else x
+        if n_evac:
+            x = n_evac / 3.0
+            out[row, 36] = 2.0 if x > 2.0 else x
+        if caught:
+            out[row, 37] = 1.0
+        if lost:
+            out[row, 38] = 1.0
+    else:
+        out[row, 39] = 1.0
+
     pol = o.policy
-    if pol is None:
-        return [0.0] * len(POLICY_FEATURES)
-    raw = {
-        "pol_subsidy": pol.subsidy_share * pol.subsidy_eligible,
-        "pol_insurance_discount": pol.insurance_discount,
-        "pol_code_p": pol.code_enforcement_p,
-        "pol_landlord_req": pol.landlord_requirement_share,
-        "pol_tourist_alerts": float(pol.tourist_alerts),
-    }
-    if version != RL_RENDERER_V1:
-        seen = visible_policies(o.profile.agent_type, o.kind)
-        raw = {k: v if k in seen else 0.0 for k, v in raw.items()}
-    return [raw[k] for k in POLICY_FEATURES]
+    if pol is not None:
+        if not gated:
+            out[row, 40] = pol.subsidy_share * pol.subsidy_eligible
+            out[row, 41] = pol.insurance_discount
+            out[row, 42] = pol.code_enforcement_p
+            out[row, 43] = pol.landlord_requirement_share
+            if pol.tourist_alerts:
+                out[row, 44] = 1.0
+        elif at == "tourist":
+            if pol.tourist_alerts:
+                out[row, 44] = 1.0
+        elif kind is not DecisionKind.EVENT:
+            if at == "renter":
+                out[row, 43] = pol.landlord_requirement_share
+            else:
+                out[row, 40] = pol.subsidy_share * pol.subsidy_eligible
+                out[row, 41] = pol.insurance_discount
+                out[row, 42] = pol.code_enforcement_p
+
+    wcol = _WEATHER_COL.get(o.weather)
+    if wcol is not None:
+        out[row, wcol] = 1.0
+
+    tick = o.tick
+    if tick:
+        x = (tick * o.tick_minutes / 60.0) / 6.0
+        out[row, 48] = 0.0 if x < 0.0 else (2.0 if x > 2.0 else x)
+
+    warn = o.warning
+    if warn >= WarningLevel.READY:
+        out[row, 49] = 1.0
+        if warn >= WarningLevel.SET:
+            out[row, 50] = 1.0
+            if warn >= WarningLevel.GO:
+                out[row, 51] = 1.0
+    if o.smoke_visible:
+        out[row, 52] = 1.0
+        d = o.dist_to_fire
+        if d is not None:
+            x = d / DIST_SCALE_CELLS
+            out[row, 54] = 0.0 if x < 0.0 else (1.0 if x > 1.0 else x)
+        else:
+            out[row, 54] = 1.0
+    else:
+        out[row, 54] = 1.0
+    if o.flames_visible:
+        out[row, 53] = 1.0
+    if o.share_neighbors_evacuated:
+        out[row, 55] = o.share_neighbors_evacuated
+    if o.share_neighbors_mitigated:
+        out[row, 56] = o.share_neighbors_mitigated
+
+
+def rl_obs_batch(obs: Sequence[Observation], version: str = RL_RENDERER_VERSION) -> np.ndarray:
+    """Render a batch of observations directly into an (n, N_FEATURES) float32 array."""
+    if version not in RL_RENDERER_VERSIONS:
+        raise ValueError(f"unknown RL renderer {version!r}; known: {RL_RENDERER_VERSIONS}")
+    n = len(obs)
+    out = np.zeros((n, N_FEATURES), dtype=np.float32)
+    gated = version != RL_RENDERER_V1
+    for i, o in enumerate(obs):
+        _fill_rl_row(out, i, o, gated)
+    return out
 
 
 def rl_obs(o: Observation, version: str = RL_RENDERER_VERSION) -> np.ndarray:
     if version not in RL_RENDERER_VERSIONS:
         raise ValueError(f"unknown RL renderer {version!r}; known: {RL_RENDERER_VERSIONS}")
-    p = o.profile
-    income = max(o.income, 1.0)
-    mem = o.memory
-    count = {k: sum(1 for m in mem if m.kind == k) for k in ("fire_nearby", "warned", "evacuated")}
-    fires = [m.year for m in mem if m.kind == "fire_nearby"]
-    premium, saving = o.premium, o.premium - o.premium_if_mitigated
-    if version != RL_RENDERER_V1 and o.kind is DecisionKind.EVENT:
-        premium = saving = 0.0  # a discount moves both, and neither matters in a fire
-    d = o.dist_to_fire
-    fire_dist = _clip(d / DIST_SCALE_CELLS) if (o.smoke_visible and d is not None) else 1.0
-    hours = (o.tick or 0) * o.tick_minutes / 60.0
-    v = [
-        *(float(o.kind is k) for k in KINDS),
-        *(float(p.agent_type == t) for t in TYPES),
-        _clip(o.income / 100_000.0, 0.0, 3.0),
-        _clip((p.group_size or p.hh_size) / 5.0, 0.0, 2.0),
-        _clip(p.years_in_area / 20.0, 0.0, 2.0),
-        float(p.prior_fire_exp),
-        (p.risk_perception - 3.0) / 2.0,
-        float(p.mobility_limit),
-        float(p.has_vehicle),
-        _clip((p.lease_years or 0.0) / 5.0),
-        float(p.share_present or 0.0),
-        float(bool(p.property_manager)),
-        (p.familiarity or 0) / 5.0,
-        float(p.lodging_type == "camp"),
-        o.ds_level / 2.0,
-        float(o.hardened),
-        float(o.go_bag),
-        float(o.insured),
-        float(o.insurable),
-        float(o.prepared),
-        float(o.defending),
-        float(o.lost_home_this_year),
-        *(_clip(o.prices.get(str(a), 0.0) / income, 0.0, 2.0) for a in PRICED),
-        _clip(10.0 * premium / income, 0.0, 3.0),
-        _clip(10.0 * saving / income, -1.0, 1.0),
-        _clip(count["fire_nearby"] / 3.0, 0.0, 2.0),
-        _clip(count["warned"] / 3.0, 0.0, 2.0),
-        _clip(count["evacuated"] / 3.0, 0.0, 2.0),
-        float(any(m.kind == "caught" for m in mem)),
-        float(any(m.kind == "lost_home" for m in mem)),
-        _clip((o.year - max(fires)) / 10.0) if fires else 1.0,
-        *_policy_inputs(o, version),
-        *(float(o.weather == w) for w in WEATHERS),
-        _clip(hours / 6.0, 0.0, 2.0),
-        float(o.warning >= WarningLevel.READY),
-        float(o.warning >= WarningLevel.SET),
-        float(o.warning >= WarningLevel.GO),
-        float(o.smoke_visible),
-        float(o.flames_visible),
-        fire_dist,
-        float(o.share_neighbors_evacuated),
-        float(o.share_neighbors_mitigated),
-    ]
-    return np.asarray(v, dtype=np.float32)
+    out = np.zeros((1, N_FEATURES), dtype=np.float32)
+    _fill_rl_row(out, 0, o, version != RL_RENDERER_V1)
+    return out[0]
+
+
+@functools.lru_cache(maxsize=256)
+def _mask_vector_cached(mask: ActionMask) -> np.ndarray:
+    m = np.zeros(N_ACTIONS, np.int8)
+    for a in mask.allowed:
+        m[ACTION_INDEX[a]] = 1
+    m.flags.writeable = False
+    return m
 
 
 def mask_vector(mask: ActionMask) -> np.ndarray:
     """Allowed actions as an int8 vector over :data:`ACTIONS`."""
-    m = np.zeros(N_ACTIONS, np.int8)
-    for a in mask.allowed:
-        m[ACTION_INDEX[a]] = 1
-    return m
+    return _mask_vector_cached(mask)
+
+
+_IDLE_MASK = np.zeros(N_ACTIONS, np.int8)
+_IDLE_MASK[IDLE_ACTION] = 1
+_IDLE_MASK.flags.writeable = False
 
 
 def idle_mask() -> np.ndarray:
     """Mask for an agent with nothing to decide at this step (only the no-op)."""
-    m = np.zeros(N_ACTIONS, np.int8)
-    m[IDLE_ACTION] = 1
-    return m
+    return _IDLE_MASK.copy()

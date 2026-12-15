@@ -7,15 +7,28 @@ does not depend on what any other household decided.
 
 from __future__ import annotations
 
+import functools
+from collections.abc import Sequence
+
 import numpy as np
 
 from gye_abm.agents.household import Attrs
 from gye_abm.config import HouseholdDist, PopulationSpec, TouristDist
 
 
-def _cat(rng: np.random.Generator, p: list[float]) -> int:
-    pa = np.asarray(p, float)
-    return int(rng.choice(len(pa), p=pa / pa.sum())) + 1
+@functools.lru_cache(maxsize=64)
+def _cdf_of(p: tuple[float, ...]) -> np.ndarray:
+    pa = np.asarray(p, dtype=float)
+    pa = pa / pa.sum()
+    cdf = pa.cumsum()
+    cdf /= cdf[-1]
+    cdf.flags.writeable = False
+    return cdf
+
+
+def _cat(rng: np.random.Generator, p: Sequence[float]) -> int:
+    cdf = _cdf_of(tuple(p))
+    return int(cdf.searchsorted(rng.random(), side="right")) + 1
 
 
 def draw_household(agent_type: str, spec: PopulationSpec, rng: np.random.Generator) -> Attrs:

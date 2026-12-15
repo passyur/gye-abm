@@ -11,6 +11,7 @@ it is used, so the number of draws never depends on the policy.
 
 from __future__ import annotations
 
+import functools
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -23,13 +24,19 @@ from gye_abm.backends.anchor import HumanAnchor
 from gye_abm.backends.base import BaseBackend, Decision, RngArg
 from gye_abm.config import Config, RLHumanConfig
 from gye_abm.render.rl_features import (
+    ACTION_INDEX,
     ACTIONS,
     N_ACTIONS,
     RL_RENDERER_VERSION,
     mask_vector,
-    rl_obs,
+    rl_obs_batch,
 )
 from gye_abm.rl.policy import FRAMING, HUMAN_FRAMING, PolicySet
+
+
+@functools.lru_cache(maxsize=256)
+def _allowed_pairs(mask: ActionMask) -> tuple[tuple[int, Action], ...]:
+    return tuple((ACTION_INDEX[a], a) for a in mask.allowed)
 
 
 class RLBackend(BaseBackend):
@@ -76,8 +83,8 @@ class RLBackend(BaseBackend):
         rngs = [rng] * n if isinstance(rng, np.random.Generator) else list(rng)
         if len(rngs) != n:
             raise ValueError("need one generator per observation")
-        X = np.stack([rl_obs(o, self.renderer_version) for o in obs])
-        M = np.stack([mask_vector(m) for m in masks])
+        X = rl_obs_batch(obs, self.renderer_version)
+        M = np.asarray([mask_vector(m) for m in masks], dtype=np.int8)
         G = np.stack([g.gumbel(size=N_ACTIONS) for g in rngs])  # fixed draws per decision
         B = self._prior(obs, masks)
         groups: dict[str, list[int]] = defaultdict(list)
@@ -92,12 +99,14 @@ class RLBackend(BaseBackend):
                 None if self.deterministic else G[idx],
                 None if B is None else B[idx],
             )
+            probs_mat = np.exp(logp)
+            meta = {"source": self.name, "policy": t}
             for j, i in enumerate(idx):
-                allowed = np.flatnonzero(M[i])
+                row_p = probs_mat[j]
                 out[i] = Decision(
                     ACTIONS[int(a[j])],
-                    probs={ACTIONS[k]: float(np.exp(logp[j, k])) for k in allowed},
-                    meta={"source": self.name, "policy": t},
+                    probs={act: float(row_p[k]) for k, act in _allowed_pairs(masks[i])},
+                    meta=dict(meta),
                 )
         done = [d for d in out if d is not None]
         self._commit(obs, [d.action for d in done])

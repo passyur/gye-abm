@@ -46,16 +46,35 @@ class Traffic:
         self.roads = roads
         self.speed = speed
         self.cap: dict[tuple[int, int], int] = {}
+        self._cap_int: dict[int, int] = {}
         for u, v, c in roads.graph.edges(data="capacity"):
-            self.cap[(u, v) if u < v else (v, u)] = int(c)
+            a, b = (u, v) if u < v else (v, u)
+            cap = int(c)
+            self.cap[(a, b)] = cap
+            self._cap_int[(a << 32) | b] = cap
         self.vehicles: list[Vehicle] = []
+        self._active: list[Vehicle] = []
         self._reroute_tick: int | None = None
         self._routes: dict[int, int] = {}
+        self._routes_hot_bytes: bytes | None = None
         self.peak_queue = 0
+
+    def clear_vehicles(self) -> None:
+        """Take every vehicle off the road and forget the cached fire routes (capacities and
+        ``peak_queue`` stay). Use this, not ``vehicles = []``: ``_active`` must stay in step."""
+        self.vehicles = []
+        self._active = []
+        self._reroute_tick = None
+        self._routes = {}
+        self._routes_hot_bytes = None
 
     @property
     def active(self) -> list[Vehicle]:
-        return [v for v in self.vehicles if not v.done]
+        return list(self._active)
+
+    @property
+    def has_active(self) -> bool:
+        return bool(self._active)
 
     def add(self, agent_idx: int, path: list[int], tick: int) -> Vehicle:
         v = Vehicle(agent_idx=agent_idx, path=path, entered_tick=tick)
@@ -63,53 +82,76 @@ class Traffic:
             v.exited_tick = tick if path else None
             v.entrapped = not path
         self.vehicles.append(v)
+        if not v.done:
+            self._active.append(v)
         return v
 
     def _reroute(self, start: int, burning: np.ndarray, tick: int) -> list[int]:
         """Shortest path from ``start`` to an unburned exit around the fire ([] if none).
         Routes are worked out once per tick; set ``_reroute_tick = None`` to force it."""
         if self._reroute_tick != tick:
-            self._routes = self.roads.routes_to_exits(burning)
+            roads = self.roads
+            roads._ensure_adjacency()
+            assert roads._nodes is not None
+            hot_bytes = burning[roads._nodes].tobytes()
+            if self._reroute_tick is None or hot_bytes != self._routes_hot_bytes:
+                self._routes = roads.routes_to_exits(burning)
+                self._routes_hot_bytes = hot_bytes
             self._reroute_tick = tick
         return self.roads.path_from(self._routes, start)
 
     def step(self, tick: int, burning_flat: np.ndarray) -> TrafficStats:
         """Advance all vehicles one tick. ``burning_flat`` is the flattened fire mask."""
         stats = TrafficStats()
-        use: dict[tuple[int, int], int] = {}
-        for v in self.vehicles:
+        if not self._active:
+            return stats
+        b_bytes = burning_flat.astype(np.bool_, copy=False).tobytes()
+        cap_int = self._cap_int
+        speed = self.speed
+        use: dict[int, int] = {}
+        next_active: list[Vehicle] = []
+        for v in self._active:
             if v.done:
                 continue
-            if burning_flat[v.node]:
+            path = v.path
+            pos = v.pos
+            if b_bytes[path[pos]]:
                 v.entrapped = True
                 stats.entrapped.append(v.agent_idx)
                 continue
-            budget = self.speed
+            budget = speed
             queued = False
-            while budget > 0 and v.pos < len(v.path) - 1:
-                a, b = v.path[v.pos], v.path[v.pos + 1]
-                if burning_flat[b]:
+            last = len(path) - 1
+            while budget > 0 and pos < last:
+                a, b = path[pos], path[pos + 1]
+                if b_bytes[b]:
                     new = self._reroute(a, burning_flat, tick)
                     if len(new) < 2:
                         queued = True  # stuck in front of the fire; may be caught next tick
                         break
-                    v.path, v.pos = new, 0
+                    v.path = path = new
+                    pos = 0
+                    last = len(path) - 1
                     continue
-                key = (a, b) if a < b else (b, a)
+                key = (a << 32) | b if a < b else (b << 32) | a
                 n = use.get(key, 0)
-                if n >= self.cap[key]:
+                if n >= cap_int[key]:
                     queued = True
                     break
                 use[key] = n + 1
-                v.pos += 1
+                pos += 1
                 budget -= 1
-            if v.pos >= len(v.path) - 1:
+            v.pos = pos
+            if pos >= last:
                 v.exited_tick = tick
                 stats.exited.append(v.agent_idx)
             elif queued:
                 stats.queued += 1
+                next_active.append(v)
             else:
                 stats.moving += 1
+                next_active.append(v)
+        self._active = next_active
         self.peak_queue = max(self.peak_queue, stats.queued)
         return stats
 
@@ -130,15 +172,15 @@ def choose_route(
     if official:
         # official route: the exit whose path stays farthest from the fire
         dflat = dist.ravel()
-        best: tuple[float, float, list[int]] | None = None
+        best: tuple[float, float, tuple[int, ...]] | None = None
         for ex in roads.exits:
-            p = roads.path_to(start, ex)
-            if not p:
+            p_tup, p_arr = roads.path_to_cached(start, ex)
+            if not p_tup:
                 continue
-            cand = (float(dflat[p].min()), -len(p), p)
+            cand = (float(dflat[p_arr].min()), -len(p_tup), p_tup)
             if best is None or cand[:2] > best[:2]:
                 best = cand
-        return best[2] if best else []
+        return list(best[2]) if best else []
     if agent_type == "tourist":
         # visitors know the way they came in: the main highway
         return roads.path_to(start, roads.exits[0])

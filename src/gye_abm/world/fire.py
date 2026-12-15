@@ -20,7 +20,7 @@ Swap this module for a physics-based simulator by implementing :class:`FireModel
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 import numpy as np
@@ -54,6 +54,11 @@ class FireState:
     tick: int = 0
     substep: int = 0
     carry: float = 0.0  # fractional CA iterations owed (wind-driven speed)
+    _wf_key: tuple[float, float] | None = field(default=None, repr=False)
+    _wf_val: np.ndarray | None = field(default=None, repr=False)
+    _u_buf: np.ndarray | None = field(default=None, repr=False)
+    _spot_buf: np.ndarray | None = field(default=None, repr=False)
+    _land_buf: np.ndarray | None = field(default=None, repr=False)
 
     @property
     def burning(self) -> np.ndarray:
@@ -201,50 +206,117 @@ class CAFireModel:
     def _substep(self, state: FireState) -> None:
         R, C = self.shape
         rng = state.rng
-        # fixed-shape draws every tick (see module docstring)
-        u = rng.random((len(OFFSETS), R, C), dtype=np.float32)
-        u_spot = rng.random((R, C), dtype=np.float32)
-        u_land = rng.random((R, C), dtype=np.float32)
+        # fixed-shape draws every tick (see module docstring), reusing float32 scratch buffers
+        u = state._u_buf
+        if u is None or u.shape != (len(OFFSETS), R, C):
+            u = state._u_buf = np.empty((len(OFFSETS), R, C), dtype=np.float32)
+        u_spot = state._spot_buf
+        if u_spot is None or u_spot.shape != (R, C):
+            u_spot = state._spot_buf = np.empty((R, C), dtype=np.float32)
+        u_land = state._land_buf
+        if u_land is None or u_land.shape != (R, C):
+            u_land = state._land_buf = np.empty((R, C), dtype=np.float32)
+        rng.random((len(OFFSETS), R, C), dtype=np.float32, out=u)
+        rng.random((R, C), dtype=np.float32, out=u_spot)
+        rng.random((R, C), dtype=np.float32, out=u_land)
         spot_dist = rng.integers(2, max(self.cfg.ember_k, 2) + 1, size=(R, C))
         spot_ang = rng.normal(0.0, 20.0, size=(R, C))
 
-        burning = state.status == BURNING
-        unburned = state.status == UNBURNED
+        status = state.status
+        br, bc = np.nonzero(status == BURNING)
+        if br.size == 0:
+            state.substep += 1
+            return
+
         recept = state.receptivity
-        new = np.zeros((R, C), bool)
-        if burning.any():
+        wf_key = (state.wind_speed, state.wind_dir_deg)
+        if state._wf_key == wf_key and state._wf_val is not None:
+            wf = state._wf_val
+        else:
             wf = self.wind_factors(state)
+            state._wf_key = wf_key
+            state._wf_val = wf
+
+        # Use tight bounding-box slicing when the active fire occupies < 60% of the grid.
+        r0 = max(int(br.min()) - 1, 0)
+        r1 = min(int(br.max()) + 2, R)
+        c0 = max(int(bc.min()) - 1, 0)
+        c1 = min(int(bc.max()) + 2, C)
+        bh, bw = r1 - r0, c1 - c0
+        use_box = bh * bw * 5 < 3 * R * C
+
+        if use_box:
+            b_box = status[r0:r1, c0:c1] == BURNING
+            r_box = recept[r0:r1, c0:c1]
+            new_box = np.zeros((bh, bw), bool)
+            for k, (dr, dc) in enumerate(OFFSETS):
+                rs_dst = slice(max(dr, 0), bh + min(dr, 0))
+                cs_dst = slice(max(dc, 0), bw + min(dc, 0))
+                rs_src = slice(max(-dr, 0), bh + min(-dr, 0))
+                cs_src = slice(max(-dc, 0), bw + min(-dc, 0))
+                src = b_box[rs_src, cs_src]
+                gr = slice(r0 + rs_dst.start, r0 + rs_dst.stop)
+                gc = slice(c0 + cs_dst.start, c0 + cs_dst.stop)
+                p = r_box[rs_dst, cs_dst] * self.slope_f[k][gr, gc] * wf[k]
+                new_box[rs_dst, cs_dst] |= src & (u[k, gr, gc] < p)
+            new_box &= (status[r0:r1, c0:c1] == UNBURNED) & (r_box > 0)
+        else:
+            burning = status == BURNING
+            new_full = np.zeros((R, C), bool)
             for k, (dr, dc) in enumerate(OFFSETS):
                 src = _shift(burning, dr, dc, fill=False)
                 p = recept * self.slope_f[k] * wf[k]
-                new |= src & (u[k] < p)
+                new_full |= src & (u[k] < p)
+            new_full &= (status == UNBURNED) & (recept > 0)
 
-            # ember spotting
-            if state.wind_speed >= self.cfg.ember_min_wind_ms and self.cfg.ember_p > 0:
-                p_spot = self.cfg.ember_p * state.spot_mult * (state.wind_speed / 10.0)
-                br, bc = np.nonzero(burning & (u_spot < p_spot))
-                if br.size:
-                    ang = np.radians(state.wind_dir_deg + spot_ang[br, bc])
-                    d = spot_dist[br, bc]
-                    tr = np.rint(br - d * np.cos(ang)).astype(np.int64)
-                    tc = np.rint(bc + d * np.sin(ang)).astype(np.int64)
-                    ok = (tr >= 0) & (tr < R) & (tc >= 0) & (tc < C)
-                    tr, tc = tr[ok], tc[ok]
-                    hit = u_land[tr, tc] < recept[tr, tc]
-                    new[tr[hit], tc[hit]] = True
+        # ember spotting directly from active burning coordinates (br, bc)
+        spot_tr: np.ndarray | None = None
+        spot_tc: np.ndarray | None = None
+        if state.wind_speed >= self.cfg.ember_min_wind_ms and self.cfg.ember_p > 0:
+            p_spot = self.cfg.ember_p * state.spot_mult * (state.wind_speed / 10.0)
+            keep_s = u_spot[br, bc] < p_spot
+            if keep_s.any():
+                sbr, sbc = br[keep_s], bc[keep_s]
+                ang = np.radians(state.wind_dir_deg + spot_ang[sbr, sbc])
+                d = spot_dist[sbr, sbc]
+                tr = np.rint(sbr - d * np.cos(ang)).astype(np.int64)
+                tc = np.rint(sbc + d * np.sin(ang)).astype(np.int64)
+                ok = (tr >= 0) & (tr < R) & (tc >= 0) & (tc < C)
+                tr, tc = tr[ok], tc[ok]
+                hit = (
+                    (u_land[tr, tc] < recept[tr, tc])
+                    & (status[tr, tc] == UNBURNED)
+                    & (recept[tr, tc] > 0)
+                )
+                if hit.any():
+                    spot_tr, spot_tc = tr[hit], tc[hit]
 
-        new &= unburned & (recept > 0)
-
-        # burn down
+        # burn down only active cells
         bl = state.burn_left
-        bl[burning] -= 1
-        done = burning & (bl <= 0)
-        state.status[done] = BURNED
+        rem = bl[br, bc] - 1
+        bl[br, bc] = rem
+        done = rem <= 0
+        if done.any():
+            status[br[done], bc[done]] = BURNED
+
         # ignite (burn_ticks and ignited_at count CA substeps)
         state.substep += 1
-        state.status[new] = BURNING
-        bl[new] = self.burn_ticks[new]
-        state.ignited_at[new] = state.substep
+        if use_box:
+            nr, nc = np.nonzero(new_box)
+            if nr.size:
+                nr += r0
+                nc += c0
+                status[nr, nc] = BURNING
+                bl[nr, nc] = self.burn_ticks[nr, nc]
+                state.ignited_at[nr, nc] = state.substep
+        else:
+            status[new_full] = BURNING
+            bl[new_full] = self.burn_ticks[new_full]
+            state.ignited_at[new_full] = state.substep
+        if spot_tr is not None and spot_tc is not None:
+            status[spot_tr, spot_tc] = BURNING
+            bl[spot_tr, spot_tc] = self.burn_ticks[spot_tr, spot_tc]
+            state.ignited_at[spot_tr, spot_tc] = state.substep
 
 
 def mitigation_multiplier(

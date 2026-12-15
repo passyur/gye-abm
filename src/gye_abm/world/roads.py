@@ -25,6 +25,9 @@ class RoadNetwork:
     _adj: dict[int, tuple[int, ...]] | None = field(default=None, repr=False)
     _nodes: np.ndarray | None = field(default=None, repr=False)
     _unit: bool = field(default=False, repr=False)
+    _static_paths: dict[tuple[int, int], tuple[tuple[int, ...], np.ndarray]] = field(
+        default_factory=dict, repr=False
+    )
 
     def rc(self, node: int) -> Cell:
         return divmod(node, self.cols)
@@ -37,28 +40,59 @@ class RoadNetwork:
 
     def _ensure(self, exit_node: int) -> None:
         if exit_node not in self._next_hop:
-            pred, dist = nx.dijkstra_predecessor_and_distance(self.graph, exit_node)
-            self._next_hop[exit_node] = {n: p[0] for n, p in pred.items() if p}
-            self._dist[exit_node] = dist
+            adj = self._ensure_adjacency()
+            if self._unit:
+                hop: dict[int, int] = {}
+                dist: dict[int, float] = {exit_node: 0.0}
+                queue = [exit_node]
+                for v in queue:
+                    dv = dist[v] + 1.0
+                    for u in adj[v]:
+                        if u not in dist:
+                            dist[u] = dv
+                            hop[u] = v
+                            queue.append(u)
+                self._next_hop[exit_node] = hop
+                self._dist[exit_node] = dist
+            else:
+                pred, dist = nx.dijkstra_predecessor_and_distance(self.graph, exit_node)
+                self._next_hop[exit_node] = {n: p[0] for n, p in pred.items() if p}
+                self._dist[exit_node] = dist
 
     def path_length(self, start: int, exit_node: int) -> float:
         self._ensure(exit_node)
         return self._dist[exit_node].get(start, float("inf"))
 
+    def path_to_cached(self, start: int, exit_node: int) -> tuple[tuple[int, ...], np.ndarray]:
+        """Cached static shortest path as (tuple of nodes, read-only int64 ndarray)."""
+        key = (start, exit_node)
+        cached = self._static_paths.get(key)
+        if cached is not None:
+            return cached
+        self._ensure(exit_node)
+        path: tuple[int, ...]
+        if start == exit_node:
+            path = (start,)
+        else:
+            hops = self._next_hop[exit_node]
+            if start not in hops:
+                path = ()
+            else:
+                nodes = [start]
+                n = start
+                while n != exit_node:
+                    n = hops[n]
+                    nodes.append(n)
+                path = tuple(nodes)
+        arr = np.asarray(path, dtype=np.int64)
+        arr.flags.writeable = False
+        cached = (path, arr)
+        self._static_paths[key] = cached
+        return cached
+
     def path_to(self, start: int, exit_node: int) -> list[int]:
         """Shortest path from start to exit on the static network."""
-        self._ensure(exit_node)
-        if start == exit_node:
-            return [start]
-        hops = self._next_hop[exit_node]
-        if start not in hops:
-            return []
-        path = [start]
-        n = start
-        while n != exit_node:
-            n = hops[n]
-            path.append(n)
-        return path
+        return list(self.path_to_cached(start, exit_node)[0])
 
     def _ensure_adjacency(self) -> dict[int, tuple[int, ...]]:
         """Neighbors in the graph's own order. Built once; the graph is not changed after."""
@@ -81,23 +115,26 @@ class RoadNetwork:
         """
         adj = self._ensure_adjacency()
         assert self._nodes is not None
-        hot = set(self._nodes[burning[self._nodes]].tolist())
         parent: dict[int, int] = {}
         if not self._unit:
+            hot = set(self._nodes[burning[self._nodes]].tolist())
             view = nx.restricted_view(self.graph, list(hot), [])
             exits = [e for e in self.exits if e not in hot]
             if exits:
                 _, paths = nx.multi_source_dijkstra(view, exits)
                 parent = {n: (p[-2] if len(p) > 1 else -1) for n, p in paths.items()}
             return parent
+        seen = bytearray(burning.astype(np.bool_, copy=False).tobytes())
         queue: list[int] = []
         for e in self.exits:
-            if e not in hot and e not in parent:
+            if not seen[e]:
+                seen[e] = 1
                 parent[e] = -1
                 queue.append(e)
         for v in queue:  # grows while iterated: first in, first out
             for u in adj[v]:
-                if u not in parent and u not in hot:
+                if not seen[u]:
+                    seen[u] = 1
                     parent[u] = v
                     queue.append(u)
         return parent

@@ -15,7 +15,9 @@ from ``world_seed_base`` upward; evaluation uses ``eval_seeds``.
 
 from __future__ import annotations
 
+import hashlib
 import itertools
+import json
 import logging
 import time
 from collections.abc import Callable
@@ -30,7 +32,7 @@ from torch import nn
 
 from gye_abm.backends.anchor import HumanAnchor
 from gye_abm.config import Config, load_config
-from gye_abm.parallel import process_pool
+from gye_abm.parallel import detect_local_rank, process_pool
 from gye_abm.render.rl_features import N_ACTIONS, N_FEATURES
 from gye_abm.rl.policy import HUMAN_FRAMING, TYPES, PolicySet
 from gye_abm.rl.rollout import Samples, rollout_worker
@@ -104,6 +106,13 @@ class PPOConfig(BaseModel):
     train_seeds: list[int] = Field(
         default_factory=lambda: [0, 1, 2], description="Training seeds to run and compare."
     )
+    device: str = Field(
+        "cpu",
+        description=(
+            "Torch device for PPO updates: cpu | auto | cuda | cuda:N | mps. Only cpu reproduces "
+            "the shipped policies bit for bit; a GPU gives near-copies (opt in)."
+        ),
+    )
 
     def env_config(self) -> Config:
         return load_config(self.env_configs, self.env_overrides)
@@ -173,6 +182,23 @@ def nets_from_policy(pols: PolicySet) -> dict[str, TypeNet]:
     return nets
 
 
+def resolve_torch_device(spec: str = "auto") -> torch.device:
+    """Resolve a portable PyTorch device across CPU, CUDA (respecting local rank), and MPS."""
+    if spec == "auto":
+        if torch.cuda.is_available():
+            local_rank = detect_local_rank()
+            if local_rank is not None and local_rank < torch.cuda.device_count():
+                return torch.device(f"cuda:{local_rank}")
+            return torch.device("cuda")
+        return torch.device("cpu")
+    dev = torch.device(spec)
+    if dev.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError(f"requested device {spec!r} but CUDA is not available")
+    if dev.type == "mps" and not torch.backends.mps.is_available():
+        raise RuntimeError(f"requested device {spec!r} but MPS is not available")
+    return dev
+
+
 def policy_from_nets(
     nets: dict[str, TypeNet], hidden: tuple[int, ...], meta: dict[str, Any]
 ) -> PolicySet:
@@ -180,8 +206,8 @@ def policy_from_nets(
     for t, net in nets.items():
         for part, seq in (("actor", net.actor), ("critic", net.critic)):
             for i, lin in enumerate(_linears(seq)):
-                arrays[f"{t}.{part}.{i}.W"] = lin.weight.detach().numpy().T.astype(np.float32)
-                arrays[f"{t}.{part}.{i}.b"] = lin.bias.detach().numpy().astype(np.float32)
+                arrays[f"{t}.{part}.{i}.W"] = lin.weight.detach().cpu().numpy().T.astype(np.float32)
+                arrays[f"{t}.{part}.{i}.b"] = lin.bias.detach().cpu().numpy().astype(np.float32)
     return PolicySet.from_arrays(arrays, hidden, meta)
 
 
@@ -194,13 +220,23 @@ def ppo_update(
     n = len(s.a)
     if n == 0:
         return {}
-    x = torch.from_numpy(s.x)
-    mask = torch.from_numpy(s.m.astype(bool))
-    act = torch.from_numpy(s.a)
-    old = torch.from_numpy(s.logp)
-    ret = torch.from_numpy(s.ret)
-    adv = torch.from_numpy(s.adv)
-    prior = torch.from_numpy(s.prior)
+    dev = next(net.parameters()).device
+    is_cuda = dev.type == "cuda"
+
+    def _to_dev(t: torch.Tensor) -> torch.Tensor:
+        if dev.type == "cpu":
+            return t
+        if is_cuda:
+            return t.pin_memory().to(dev, non_blocking=True)
+        return t.to(dev)
+
+    x = _to_dev(torch.from_numpy(s.x))
+    mask = _to_dev(torch.from_numpy(s.m.astype(bool)))
+    act = _to_dev(torch.from_numpy(s.a))
+    old = _to_dev(torch.from_numpy(s.logp))
+    ret = _to_dev(torch.from_numpy(s.ret))
+    adv = _to_dev(torch.from_numpy(s.adv))
+    prior = _to_dev(torch.from_numpy(s.prior))
     sd = float(adv.std()) + 1e-8 if n > 1 else 1.0
     adv = (adv - adv.mean()) / sd if n > 1 else adv * 0
     # The advantages are divided by their sd, so the penalty is too: the trade-off
@@ -214,6 +250,8 @@ def ppo_update(
     stop = False
     for _ in range(cfg.epochs):
         perm = torch.randperm(n, generator=gen)
+        if dev.type != "cpu":
+            perm = perm.to(dev, non_blocking=is_cuda)
         for start in range(0, n, mb):
             i = perm[start : start + mb]
             logits = (net.actor(x[i]) + prior[i]).masked_fill(~mask[i], -1e9)
@@ -228,21 +266,38 @@ def ppo_update(
             v = net.critic(x[i])[:, 0]
             vf = 0.5 * ((v - ret[i]) ** 2).mean()
             loss = pg + cfg.vf_coef * vf - ent_coef * ent
+            human_t: torch.Tensor | None = None
             if cfg.human:
-                human = (p * (logp_all - prior[i]).masked_fill(~mask[i], 0.0)).sum(1).mean()
-                loss = loss + kl_coef * human
-                stats["human_kl"].append(float(human.detach()))
+                human_t = (p * (logp_all - prior[i]).masked_fill(~mask[i], 0.0)).sum(1).mean()
+                loss = loss + kl_coef * human_t
             opt.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(net.parameters(), cfg.max_grad_norm)
             opt.step()
             with torch.no_grad():
-                kl = float(((ratio - 1) - torch.log(ratio)).mean())
-            stats["pg"].append(float(pg.detach()))
-            stats["vf"].append(float(vf.detach()))
-            stats["ent"].append(float(ent.detach()))
+                kl_t = ((ratio - 1) - torch.log(ratio)).mean()
+                cf_t = ((ratio - 1).abs() > cfg.clip).float().mean()
+            if dev.type != "cpu":
+                packed = [pg.detach(), vf.detach(), ent.detach(), kl_t, cf_t]
+                if human_t is not None:
+                    packed.append(human_t.detach())
+                vals = torch.stack(packed).cpu().tolist()
+                pg_v, vf_v, ent_v, kl, cf_v = vals[:5]
+                if human_t is not None:
+                    stats["human_kl"].append(float(vals[5]))
+            else:
+                pg_v = float(pg.detach())
+                vf_v = float(vf.detach())
+                ent_v = float(ent.detach())
+                kl = float(kl_t)
+                cf_v = float(cf_t)
+                if human_t is not None:
+                    stats["human_kl"].append(float(human_t.detach()))
+            stats["pg"].append(pg_v)
+            stats["vf"].append(vf_v)
+            stats["ent"].append(ent_v)
             stats["kl"].append(kl)
-            stats["clipfrac"].append(float(((ratio - 1).abs() > cfg.clip).float().mean()))
+            stats["clipfrac"].append(cf_v)
             if kl > 1.5 * cfg.target_kl:
                 stop = True
                 break
@@ -262,21 +317,33 @@ def train(
     on_iteration: Callable[[int, dict[str, Any]], None] | None = None,
 ) -> tuple[PolicySet, list[dict[str, Any]]]:
     """Train one policy set; save checkpoints and the final policy under ``out``."""
+    dev = resolve_torch_device(cfg.device)
     torch.manual_seed(train_seed)
-    torch.set_num_threads(max(1, min(4, torch.get_num_threads())))
+    if dev.type == "cuda":
+        torch.cuda.set_device(dev)
+        torch.cuda.manual_seed_all(train_seed)
+    elif dev.type == "cpu":
+        # As before: train_rl.py pins OMP_NUM_THREADS=1, so this is 1 thread there. More
+        # threads change the update's float sums, so the policies would no longer match.
+        torch.set_num_threads(max(1, min(4, torch.get_num_threads())))
     gen = torch.Generator().manual_seed(train_seed)
     env_cfg = cfg.env_config()
     env_dump = env_cfg.model_dump(mode="json")
     episode_dumps = [c.model_dump(mode="json") for c in cfg.episode_configs()]
+    episode_keys = [
+        hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:16]
+        for d in episode_dumps
+    ]
     human = cfg.human.model_dump(mode="json") if cfg.human else None
     hidden = tuple(cfg.hidden)
     pols = PolicySet.init(hidden, seed=train_seed)
-    nets = nets_from_policy(pols)
+    nets = {t: net.to(dev) for t, net in nets_from_policy(pols).items()}
     opts = {t: torch.optim.Adam(nets[t].parameters(), lr=cfg.lr, eps=1e-5) for t in TYPES}
     history: list[dict[str, Any]] = []
     meta = {
         "train_seed": train_seed,
         "ppo": cfg.model_dump(mode="json"),
+        "device": str(dev),  # the device actually used, not the "auto" asked for
         "reward": env_dump["reward"],
         "env_config": env_dump,
     }
@@ -294,6 +361,7 @@ def train(
             jobs = [
                 {
                     "cfg": episode_dumps[(it * cfg.episodes_per_iter + k) % len(episode_dumps)],
+                    "cfg_key": episode_keys[(it * cfg.episodes_per_iter + k) % len(episode_keys)],
                     "human": human,
                     "arrays": arrays,
                     "hidden": list(hidden),

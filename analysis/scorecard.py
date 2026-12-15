@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-import os
 import time
 from concurrent.futures import as_completed
 from pathlib import Path
@@ -39,7 +38,7 @@ from gye_abm.metrics.scorecard import (
     run_cell,
     save_cell,
 )
-from gye_abm.parallel import process_pool
+from gye_abm.parallel import available_cpus, configure_worker_threads, process_pool
 
 log = logging.getLogger("scorecard")
 
@@ -55,14 +54,13 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("runs/scorecard"))
     ap.add_argument("--backends", nargs="+", default=None, help="Only these backend labels.")
     ap.add_argument("--skip-family", nargs="+", default=[], help="Skip these families.")
-    ap.add_argument("--jobs", type=int, default=os.cpu_count())
+    ap.add_argument("--jobs", type=int, default=available_cpus())
     ap.add_argument("--force", action="store_true", help="Rerun cached cells.")
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--log-level", default="INFO")
     args = ap.parse_args()
     logging.basicConfig(level=args.log_level, format="%(asctime)s %(levelname)s %(message)s")
-    for v in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
-        os.environ.setdefault(v, "1")
+    configure_worker_threads()
 
     sc = load_scorecard_config(args.config)
     every = plan_cells(sc)

@@ -83,8 +83,7 @@ class TrueFire:
 
     def _drive(self, start: int, agent_type: str, official: bool, depart: int) -> bool:
         tr = self._traffic
-        tr.vehicles = []
-        tr._reroute_tick = None
+        tr.clear_vehicles()
         flat = self.at(depart).ravel()
         path = choose_route(
             self.roads, tr, start, agent_type, official, flat, self.dist(depart), depart

@@ -38,7 +38,7 @@ from gye_abm.agents.actions import (
     build_mask,
 )
 from gye_abm.agents.household import AGENT_CLASSES, Household
-from gye_abm.agents.observation import MemoryEntry, Observation, PolicyContext
+from gye_abm.agents.observation import _EMPTY, MemoryEntry, Observation, PolicyContext
 from gye_abm.agents.population import (
     assign_tenure,
     draw_household,
@@ -78,6 +78,12 @@ log = logging.getLogger(__name__)
 
 RESIDENT_TYPES = ("homeowner", "renter", "second_home")
 EVENT_COSTS = ("structure", "harm", "evacuation")
+_WARN_LEVELS: tuple[WarningLevel, ...] = (
+    WarningLevel.NONE,
+    WarningLevel.READY,
+    WarningLevel.SET,
+    WarningLevel.GO,
+)
 
 
 @dataclass
@@ -172,6 +178,7 @@ class GYEModel(mesa.Model):
 
         # ---- social network over structures (for mitigation cues)
         self._struct_adj = self._adjacency(L.struct_rc, cfg.social.radius, Stream.SOCIAL, 0)
+        self._struct_deg = np.asarray(self._struct_adj.sum(axis=1)).ravel()
 
         # ---- households
         self.residents: dict[int, Household] = {}
@@ -229,10 +236,10 @@ class GYEModel(mesa.Model):
         return A
 
     @staticmethod
-    def _share(A: sparse.csr_matrix, x: np.ndarray) -> np.ndarray:
-        deg = np.asarray(A.sum(axis=1)).ravel()
-        num = A @ x.astype(np.float32)
-        return np.divide(num, deg, out=np.zeros_like(num, dtype=np.float64), where=deg > 0)
+    def _share(A: sparse.csr_matrix, x: np.ndarray, deg: np.ndarray | None = None) -> np.ndarray:
+        d = np.asarray(A.sum(axis=1)).ravel() if deg is None else deg
+        num = A @ x.astype(np.float32, copy=False)
+        return np.divide(num, d, out=np.zeros_like(num, dtype=np.float64), where=d > 0)
 
     def _new_resident(self, s: int, stream: Stream, *index: int, year: int) -> Household:
         t = str(self.struct_tenure[s])
@@ -317,6 +324,11 @@ class GYEModel(mesa.Model):
             **cues,
         )
 
+    def _init_decision_rng(self, a: Household) -> np.random.Generator:
+        g = self.seeds.rng(Stream.BACKEND, self.year, a.slot)
+        a.decision_rng = g
+        return g
+
     def _decide(
         self,
         agents: Sequence[Household],
@@ -326,10 +338,12 @@ class GYEModel(mesa.Model):
     ) -> list[Action]:
         if not obs:
             return []
-        rngs = [a.decision_rng for a in agents]
-        assert all(g is not None for g in rngs)
+        rngs = [
+            a.decision_rng if a.decision_rng is not None else self._init_decision_rng(a)
+            for a in agents
+        ]
         t0 = time.perf_counter()
-        decisions = self.backend.decide_batch(obs, masks, rngs)  # type: ignore[arg-type]
+        decisions = self.backend.decide_batch(obs, masks, rngs)
         self.decide_seconds += time.perf_counter() - t0
         self.n_decisions += len(obs)
         out = []
@@ -373,11 +387,13 @@ class GYEModel(mesa.Model):
         self._year_start(y)
         self._draw_tourists(y)
         residents = [self.residents[s] for s in sorted(self.residents)]
-        for a in residents + self.tourists:
-            a.decision_rng = self.seeds.rng(Stream.BACKEND, y, a.slot)
+        for a in residents:
+            a.decision_rng = None
+        for a in self.tourists:
+            a.decision_rng = None
 
         # ---- yearly decisions
-        mit_share = self._share(self._struct_adj, self.struct_ds >= 1)
+        mit_share = self._share(self._struct_adj, self.struct_ds >= 1, self._struct_deg)
         for kind in (DecisionKind.MITIGATION, DecisionKind.INSURANCE):
             agents = [a for a in residents if kind in KINDS_BY_TYPE[a.agent_type]]
             obs, masks = [], []
@@ -639,6 +655,13 @@ class GYEModel(mesa.Model):
             self.seeds,
             self.spec,
             self.traces,
+            self._struct_adj,
+            self._struct_deg,
+            self.insurer,
+            self.land_manager,
+            self.landlords,
+            self._ctx_cache,
+            self._away,
         )
         memo: dict[int, Any] = {id(x): x for x in shared}
         memo[id(self.backend)] = OracleBackend(self.cfg.event)
@@ -731,6 +754,7 @@ class GYEModel(mesa.Model):
         )
         ws = WarningSystem(cfg.warnings, cfg.policy, locs, types, draws)
         A = self._adjacency(locs, cfg.social.radius, Stream.SOCIAL, y, e + 1)
+        A_deg = np.asarray(A.sum(axis=1)).ravel()
         traffic = Traffic(L.roads, ec.vehicle_speed_cells)
         start_node = L.roads.nearest_node[flat_loc] if n else np.empty(0, np.int64)
         min_dist = np.full(n, np.inf)
@@ -742,65 +766,130 @@ class GYEModel(mesa.Model):
         official_cache: dict[int, list[int]] = {}
         t_end = 0
 
+        # Precompute per-agent fields invariant during an event.
+        mem_tuples = [tuple(a.memory) for a in agents]
+        incomes = [self._income(a) for a in agents]
+        ctxs = [self._ctx(a.agent_type, a.attrs.income_band) for a in agents]
+        prems = [self._premiums(a) for a in agents]
+        ds_hards = [self._ds(a) for a in agents]
+        active_mask = present.copy()
+        departed_present = np.zeros(n, np.float32)
+        share_evac = np.zeros(n, np.float64)
+        share_evac_dirty = False
+        inf_grid = np.full((R, C), np.inf)
+        inf_agents = np.full(n, np.inf)
+        prev_substep = -1
+        prev_burning: np.ndarray | None = None
+        prev_any_burning = False
+        prev_dist: np.ndarray = inf_grid
+        tick_minutes = self.tick_minutes
+        weather_name = cfg.weather
+        smoke_radius = ec.smoke_radius
+        flame_radius = ec.flame_radius
+        decide_only_when_aware = ec.decide_only_when_aware
+
         for tick in range(1, ec.max_ticks + 1):
             t_end = tick
-            fm.step(state)
-            burning = state.status == BURNING
-            any_burning = bool(burning.any())
-            dist = (
-                ndimage.distance_transform_edt(~burning) if any_burning else np.full((R, C), np.inf)
+            if state.active:
+                fm.step(state)
+            if state.substep == prev_substep and prev_burning is not None:
+                burning = prev_burning
+                any_burning = prev_any_burning
+                dist = prev_dist
+            else:
+                burning = state.status == BURNING
+                any_burning = bool(burning.any())
+                dist = ndimage.distance_transform_edt(~burning) if any_burning else inf_grid
+                prev_substep = state.substep
+                prev_burning = burning
+                prev_any_burning = any_burning
+                prev_dist = dist
+            agent_dist = (
+                (np.where(present, dist.ravel()[flat_loc], np.inf) if any_burning else inf_agents)
+                if n
+                else np.empty(0)
             )
-            agent_dist = np.where(present, dist.ravel()[flat_loc], np.inf) if n else np.empty(0)
-            np.minimum(min_dist, agent_dist, out=min_dist)
-            threat_tick[(threat_tick < 0) & (agent_dist <= ec.flame_radius)] = tick
+            if any_burning and n:
+                np.minimum(min_dist, agent_dist, out=min_dist)
+                threat_tick[(threat_tick < 0) & (agent_dist <= flame_radius)] = tick
             levels = ws.update(tick, agent_dist)
 
             # fire arrival: anyone still in place is caught
-            for i in np.flatnonzero(agent_dist <= ec.harm_radius).tolist():
-                ev = agents[i].ev
-                if ev.present and not (ev.on_road or ev.safe or ev.caught or ev.entrapped):
-                    ev.caught = True
-                    pending.discard(i)
+            if any_burning and n:
+                for i in np.flatnonzero(agent_dist <= ec.harm_radius).tolist():
+                    ev = agents[i].ev
+                    if ev.present and not (ev.on_road or ev.safe or ev.caught or ev.entrapped):
+                        ev.caught = True
+                        active_mask[i] = False
+                        pending.discard(i)
 
             # cues
-            departed = np.array([a.ev.departed for a in agents])
-            share_evac = self._share(A, departed & present) if n else np.empty(0)
+            if share_evac_dirty and n:
+                share_evac = self._share(A, departed_present, A_deg)
+                share_evac_dirty = False
             official_cache.clear()
             batch_agents, batch_obs, batch_masks, batch_idx = [], [], [], []
-            for i, a in enumerate(agents):
-                ev = a.ev
-                if not ev.present or ev.departed or ev.caught or ev.entrapped:
-                    continue
-                lvl = WarningLevel(int(levels[i]))
-                if lvl > ev.warning:
-                    ev.warning = lvl
-                    if ev.first_warning_tick is None:
-                        ev.first_warning_tick = tick
-                d = float(agent_dist[i])
-                smoke = d <= ec.smoke_radius
-                aware = lvl > 0 or smoke or share_evac[i] > 0
-                if aware and ev.first_cue_tick is None:
-                    ev.first_cue_tick = tick
-                ev.aware = ev.aware or aware
-                if ec.decide_only_when_aware and not aware:
-                    continue
-                ds, hard = self._ds(a)
-                batch_agents.append(a)
-                batch_idx.append(i)
-                batch_obs.append(
-                    self._obs(
-                        a,
-                        DecisionKind.EVENT,
-                        event_index=e,
-                        tick=tick,
-                        smoke_visible=bool(smoke),
-                        flames_visible=bool(d <= ec.flame_radius),
-                        dist_to_fire=None if not np.isfinite(d) else d,
-                        share_neighbors_evacuated=float(share_evac[i]),
-                        warning=lvl,
+            if n:
+                if decide_only_when_aware:
+                    visit = active_mask & (
+                        (levels > 0) | (agent_dist <= smoke_radius) | (share_evac > 0)
                     )
-                )
-                batch_masks.append(build_mask(DecisionKind.EVENT, a.mask_state(ds, hard)))
+                else:
+                    visit = active_mask
+                for i in np.flatnonzero(visit).tolist():
+                    a = agents[i]
+                    ev = a.ev
+                    lvl = _WARN_LEVELS[int(levels[i])]
+                    if lvl > ev.warning:
+                        ev.warning = lvl
+                        if ev.first_warning_tick is None:
+                            ev.first_warning_tick = tick
+                    d = float(agent_dist[i])
+                    smoke = d <= smoke_radius
+                    aware = lvl > 0 or smoke or share_evac[i] > 0
+                    if aware and ev.first_cue_tick is None:
+                        ev.first_cue_tick = tick
+                    ev.aware = ev.aware or aware
+                    if decide_only_when_aware and not aware:
+                        continue
+                    ds, hard = ds_hards[i]
+                    prem, prem_mit = prems[i]
+                    batch_agents.append(a)
+                    batch_idx.append(i)
+                    batch_obs.append(
+                        Observation(
+                            agent_id=a.unique_id,
+                            slot=a.slot,
+                            kind=DecisionKind.EVENT,
+                            year=y,
+                            event_index=e,
+                            tick=tick,
+                            tick_minutes=tick_minutes,
+                            profile=a.profile,
+                            income=incomes[i],
+                            ds_level=ds,
+                            hardened=hard,
+                            go_bag=a.go_bag,
+                            insured=a.insured,
+                            insurable=a.insurable,
+                            prepared=ev.prepared,
+                            defending=ev.defending,
+                            location=a.location,
+                            memory=mem_tuples[i],
+                            weather=weather_name,
+                            smoke_visible=smoke,
+                            flames_visible=d <= flame_radius,
+                            dist_to_fire=None if not np.isfinite(d) else d,
+                            share_neighbors_evacuated=float(share_evac[i]),
+                            warning=lvl,
+                            policy=ctxs[i],
+                            prices=_EMPTY,
+                            premium=prem,
+                            premium_if_mitigated=prem_mit,
+                            lost_home_this_year=a.lost_home_this_year,
+                        )
+                    )
+                    batch_masks.append(build_mask(DecisionKind.EVENT, a.mask_state(ds, hard)))
             actions = self._decide(batch_agents, batch_obs, batch_masks, event=e)
             for i, a, act in zip(batch_idx, batch_agents, actions, strict=True):
                 ev = a.ev
@@ -809,6 +898,10 @@ class GYEModel(mesa.Model):
                     ev.prepared = True
                 elif act in EVACUATE_ACTIONS:
                     ev.departed = True
+                    active_mask[i] = False
+                    if ev.present:
+                        departed_present[i] = 1.0
+                        share_evac_dirty = True
                     ev.defending = ev.sheltering = False
                     ev.evac_action = act
                     ev.decision_tick = tick
@@ -833,25 +926,28 @@ class GYEModel(mesa.Model):
 
             # departures onto the road
             burning_flat = burning.ravel()
-            for i in sorted(pending):
-                a = agents[i]
-                if a.ev.departure_tick is not None and a.ev.departure_tick <= tick:
-                    path = self._route(
-                        a, int(start_node[i]), burning_flat, dist, tick, traffic, official_cache
-                    )
-                    traffic.add(i, path, tick)
-                    a.ev.on_road = True
-                    pending.discard(i)
-                    if not path:
-                        a.ev.entrapped = True
+            if pending:
+                for i in sorted(pending):
+                    a = agents[i]
+                    if a.ev.departure_tick is not None and a.ev.departure_tick <= tick:
+                        path = self._route(
+                            a, int(start_node[i]), burning_flat, dist, tick, traffic, official_cache
+                        )
+                        traffic.add(i, path, tick)
+                        a.ev.on_road = True
+                        pending.discard(i)
+                        if not path:
+                            a.ev.entrapped = True
+                            active_mask[i] = False
             stats = traffic.step(tick, burning_flat)
             for i in stats.exited:
                 agents[i].ev.safe = True
                 agents[i].ev.exit_tick = tick
             for i in stats.entrapped:
                 agents[i].ev.entrapped = True
+                active_mask[i] = False
 
-            if not state.active and not traffic.active and not pending:
+            if not any_burning and not traffic.has_active and not pending:
                 break
 
         return self._close_event(

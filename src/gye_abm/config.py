@@ -11,7 +11,7 @@ generated from them (``make config``) and a test keeps the two in sync.
 from __future__ import annotations
 
 import copy
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -962,11 +962,37 @@ def parse_override(expr: str) -> dict[str, Any]:
     return value
 
 
-def load_yaml(path: str | Path) -> dict[str, Any]:
-    data = yaml.safe_load(Path(path).read_text()) or {}
+_DEFAULT_CONFIG_DICT: dict[str, Any] | None = None
+_YAML_CACHE_LIMIT = 128
+_YAML_CACHE: dict[tuple[str, int, int], dict[str, Any]] = {}
+
+
+def _merge_inplace(dst: dict[str, Any], src: Mapping[str, Any]) -> None:
+    for k, v in src.items():
+        if isinstance(v, Mapping) and isinstance(dst.get(k), dict):
+            _merge_inplace(dst[k], v)
+        else:
+            dst[k] = copy.deepcopy(v) if isinstance(v, (dict, list)) else v
+
+
+def _load_yaml_cached(path: str | Path) -> dict[str, Any]:
+    p = Path(path).resolve()
+    st = p.stat()
+    key = (str(p), st.st_mtime_ns, st.st_size)
+    cached = _YAML_CACHE.get(key)
+    if cached is not None:
+        return cached
+    data = yaml.safe_load(p.read_text()) or {}
     if not isinstance(data, dict):
         raise ValueError(f"{path}: top level must be a mapping")
+    if len(_YAML_CACHE) >= _YAML_CACHE_LIMIT:
+        _YAML_CACHE.clear()
+    _YAML_CACHE[key] = data
     return data
+
+
+def load_yaml(path: str | Path) -> dict[str, Any]:
+    return copy.deepcopy(_load_yaml_cached(path))
 
 
 def load_config(
@@ -977,11 +1003,14 @@ def load_config(
     Merging onto the full default tree means a partial override such as
     ``fire.weather_presets.dry.moisture=0.1`` keeps the preset's other fields.
     """
-    data: dict[str, Any] = Config().model_dump(mode="json")
+    global _DEFAULT_CONFIG_DICT
+    if _DEFAULT_CONFIG_DICT is None:
+        _DEFAULT_CONFIG_DICT = Config().model_dump(mode="json")
+    data: dict[str, Any] = copy.deepcopy(_DEFAULT_CONFIG_DICT)
     for p in paths or []:
-        data = deep_merge(data, load_yaml(p))
+        _merge_inplace(data, _load_yaml_cached(p))
     for o in overrides or []:
-        data = deep_merge(data, parse_override(o))
+        _merge_inplace(data, parse_override(o))
     return Config.model_validate(data)
 
 

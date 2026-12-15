@@ -227,51 +227,66 @@ def answer_with_backend(
     ec = cfg.event
     dist = {"none": None, "smoke": ec.smoke_radius / 2, "flames": ec.flame_radius / 2}
     vigs = list(design.vignette_designs.iter_rows(named=True))
+    vig_static = [
+        (
+            v["id"],
+            v["vignette_id"],
+            people[v["id"]].agent_type,
+            profiles[v["id"]],
+            float(income[people[v["id"]].attrs.income_band - 1]),
+            people[v["id"]].insured,
+            WARNING_LEVELS[v["warning_level"]],
+            v["cues"] in ("smoke", "flames"),
+            v["cues"] == "flames",
+            dist[v["cues"]],
+            v["neighbors_left_pct"] / 100,
+            rngs[v["id"]],
+        )
+        for v in vigs
+    ]
     choice: dict[int, str] = {}
     delay: dict[int, float] = {}
     prepared = [False] * len(vigs)
     active = list(range(len(vigs)))
     for t in range(1, cfg.truth.delay_probe_ticks + 1):
-        obs, masks, idx = [], [], []
+        obs, masks, idx, batch_rngs = [], [], [], []
         for k in active:
-            v = vigs[k]
-            r = people[v["id"]]
-            lvl = WARNING_LEVELS[v["warning_level"]]
+            rid, vid, atype, prof, inc, ins, lvl, smoke, flames, d_fire, share_nb, g = vig_static[k]
+            prep = prepared[k]
             masks.append(
-                build_mask(
-                    DecisionKind.EVENT, MaskState(r.agent_type, warning=lvl, prepared=prepared[k])
-                )
+                build_mask(DecisionKind.EVENT, MaskState(atype, warning=lvl, prepared=prep))
             )
             obs.append(
                 Observation(
-                    agent_id=v["id"],
-                    slot=v["id"],
+                    agent_id=rid,
+                    slot=rid,
                     kind=DecisionKind.EVENT,
                     year=0,
-                    event_index=v["vignette_id"],
+                    event_index=vid,
                     tick=t,
                     tick_minutes=tick_min,
-                    profile=profiles[v["id"]],
-                    income=float(income[r.attrs.income_band - 1]),
+                    profile=prof,
+                    income=inc,
                     ds_level=0,
                     hardened=False,
                     go_bag=False,
-                    insured=r.insured,
+                    insured=ins,
                     insurable=True,
-                    prepared=prepared[k],
+                    prepared=prep,
                     defending=False,
                     location=(0, 0),
                     memory=(),
                     weather="dry",
-                    smoke_visible=v["cues"] in ("smoke", "flames"),
-                    flames_visible=v["cues"] == "flames",
-                    dist_to_fire=dist[v["cues"]],
-                    share_neighbors_evacuated=v["neighbors_left_pct"] / 100,
+                    smoke_visible=smoke,
+                    flames_visible=flames,
+                    dist_to_fire=d_fire,
+                    share_neighbors_evacuated=share_nb,
                     warning=lvl,
                 )
             )
             idx.append(k)
-        actions = _decide(backend, obs, masks, [rngs[vigs[k]["id"]] for k in idx])
+            batch_rngs.append(g)
+        actions = _decide(backend, obs, masks, batch_rngs)
         still: list[int] = []
         for k, act in zip(idx, actions, strict=True):
             if t == 1:

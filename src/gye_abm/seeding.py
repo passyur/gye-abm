@@ -48,7 +48,7 @@ class Seeds:
         )
 
     def rng(self, stream: Stream, *index: int) -> np.random.Generator:
-        return np.random.default_rng(self.seq(stream, *index))
+        return np.random.Generator(np.random.PCG64(self.seq(stream, *index)))
 
     def child_seeds(self) -> dict[str, int]:
         """A readable record of the top-level stream seeds, for the manifest."""

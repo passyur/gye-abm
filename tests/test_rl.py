@@ -13,25 +13,34 @@ import numpy as np
 import polars as pl
 import pytest
 
-from gye_abm.agents.actions import ActionMask, DecisionKind
-from gye_abm.agents.observation import Observation
+from gye_abm.agents.actions import ActionMask, DecisionKind, WarningLevel
+from gye_abm.agents.observation import MemoryEntry, Observation
 from gye_abm.backends import RLBackend, RuleBackend
 from gye_abm.backends.base import BaseBackend, Decision, RngArg
 from gye_abm.config import Config, PolicyConfig, load_config
 from gye_abm.model import GYEModel
 from gye_abm.policy.levers import policy_context
+from gye_abm.render.features import EVENT_FEATURES, event_from_obs, event_from_obs_batch
 from gye_abm.render.rl_features import (
     ACTIONS,
+    DIST_SCALE_CELLS,
     IDLE_ACTION,
+    KINDS,
     N_ACTIONS,
     N_FEATURES,
+    POLICY_FEATURES,
+    PRICED,
     RL_FEATURES,
     RL_RENDERER_V1,
     RL_RENDERER_VERSION,
+    WEATHERS,
     mask_vector,
     rl_fingerprint,
     rl_obs,
+    rl_obs_batch,
+    visible_policies,
 )
+from gye_abm.render.rl_features import TYPES as RL_TYPES
 from gye_abm.rl.env import GYEParallelEnv
 from gye_abm.rl.policy import PolicySet
 from gye_abm.rl.rollout import gae, run_episode
@@ -150,6 +159,136 @@ def test_rl_features_cover_every_kind_and_stay_in_range() -> None:
     ev = [(o, rl_obs(o)) for o, _ in rec.seen if o.kind is DecisionKind.EVENT]
     j = RL_FEATURES.index("fire_dist")
     assert all(x[j] == 1.0 for o, x in ev if not o.smoke_visible)
+
+
+def _clip(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
+    return float(min(max(x, lo), hi))
+
+
+def _reference_rl_obs(o: Observation, version: str) -> np.ndarray:
+    """The original, readable encoder (before the hard-coded fast path). Kept as the
+    reference: change both together, and bump RL_RENDERER_VERSION."""
+    p = o.profile
+    income = max(o.income, 1.0)
+    mem = o.memory
+    count = {k: sum(1 for m in mem if m.kind == k) for k in ("fire_nearby", "warned", "evacuated")}
+    fires = [m.year for m in mem if m.kind == "fire_nearby"]
+    premium, saving = o.premium, o.premium - o.premium_if_mitigated
+    if version != RL_RENDERER_V1 and o.kind is DecisionKind.EVENT:
+        premium = saving = 0.0
+    d = o.dist_to_fire
+    fire_dist = _clip(d / DIST_SCALE_CELLS) if (o.smoke_visible and d is not None) else 1.0
+    hours = (o.tick or 0) * o.tick_minutes / 60.0
+    pol = o.policy
+    if pol is None:
+        pol_in = [0.0] * len(POLICY_FEATURES)
+    else:
+        raw = {
+            "pol_subsidy": pol.subsidy_share * pol.subsidy_eligible,
+            "pol_insurance_discount": pol.insurance_discount,
+            "pol_code_p": pol.code_enforcement_p,
+            "pol_landlord_req": pol.landlord_requirement_share,
+            "pol_tourist_alerts": float(pol.tourist_alerts),
+        }
+        if version != RL_RENDERER_V1:
+            seen = visible_policies(p.agent_type, o.kind)
+            raw = {k: v if k in seen else 0.0 for k, v in raw.items()}
+        pol_in = [raw[k] for k in POLICY_FEATURES]
+    v = [
+        *(float(o.kind is k) for k in KINDS),
+        *(float(p.agent_type == t) for t in RL_TYPES),
+        _clip(o.income / 100_000.0, 0.0, 3.0),
+        _clip((p.group_size or p.hh_size) / 5.0, 0.0, 2.0),
+        _clip(p.years_in_area / 20.0, 0.0, 2.0),
+        float(p.prior_fire_exp),
+        (p.risk_perception - 3.0) / 2.0,
+        float(p.mobility_limit),
+        float(p.has_vehicle),
+        _clip((p.lease_years or 0.0) / 5.0),
+        float(p.share_present or 0.0),
+        float(bool(p.property_manager)),
+        (p.familiarity or 0) / 5.0,
+        float(p.lodging_type == "camp"),
+        o.ds_level / 2.0,
+        float(o.hardened),
+        float(o.go_bag),
+        float(o.insured),
+        float(o.insurable),
+        float(o.prepared),
+        float(o.defending),
+        float(o.lost_home_this_year),
+        *(_clip(o.prices.get(str(a), 0.0) / income, 0.0, 2.0) for a in PRICED),
+        _clip(10.0 * premium / income, 0.0, 3.0),
+        _clip(10.0 * saving / income, -1.0, 1.0),
+        _clip(count["fire_nearby"] / 3.0, 0.0, 2.0),
+        _clip(count["warned"] / 3.0, 0.0, 2.0),
+        _clip(count["evacuated"] / 3.0, 0.0, 2.0),
+        float(any(m.kind == "caught" for m in mem)),
+        float(any(m.kind == "lost_home" for m in mem)),
+        _clip((o.year - max(fires)) / 10.0) if fires else 1.0,
+        *pol_in,
+        *(float(o.weather == w) for w in WEATHERS),
+        _clip(hours / 6.0, 0.0, 2.0),
+        float(o.warning >= WarningLevel.READY),
+        float(o.warning >= WarningLevel.SET),
+        float(o.warning >= WarningLevel.GO),
+        float(o.smoke_visible),
+        float(o.flames_visible),
+        fire_dist,
+        float(o.share_neighbors_evacuated),
+        float(o.share_neighbors_mitigated),
+    ]
+    return np.asarray(v, dtype=np.float32)
+
+
+def test_fast_rl_encoder_matches_the_original_under_every_policy() -> None:
+    """rl_obs and rl_obs_batch hard-code columns; pin them to the original encoder, on
+    real observations re-posed under every policy file and both renderer versions."""
+    cfg = _cfg("time.years=3")
+    rec = _Recorder(cfg)
+    GYEModel(cfg, backend=rec).run()
+    base = [o for o, _ in rec.seen]
+    obs = list(base)
+    for f in sorted(Path("configs/policies").glob("*.yaml")):
+        pol = load_config([f]).policy
+        for o in base[::7]:
+            ctx = policy_context(pol, o.profile.agent_type, o.profile.income_band)
+            obs.append(dataclasses.replace(o, policy=ctx))
+    # edge cases real runs rarely reach: every clip bound, missing distance, long memory
+    for o in base[::50]:
+        obs += [
+            dataclasses.replace(o, income=0.0, premium=5e5, premium_if_mitigated=9e5),
+            dataclasses.replace(o, income=1e7, premium=-1.0, premium_if_mitigated=-3.0),
+            dataclasses.replace(o, smoke_visible=True, dist_to_fire=None, tick=10_000),
+            dataclasses.replace(o, smoke_visible=True, dist_to_fire=-5.0, tick=0),
+            dataclasses.replace(
+                o,
+                year=o.year + 30,
+                memory=tuple(
+                    MemoryEntry(year=y, kind=k)
+                    for y in range(9)
+                    for k in ("fire_nearby", "warned", "evacuated", "caught", "lost_home")
+                ),
+            ),
+        ]
+    assert {o.kind for o in obs} == set(DecisionKind)
+    for ver in (RL_RENDERER_V1, RL_RENDERER_VERSION):
+        want = np.stack([_reference_rl_obs(o, ver) for o in obs])
+        np.testing.assert_array_equal(np.stack([rl_obs(o, ver) for o in obs]), want)
+        np.testing.assert_array_equal(rl_obs_batch(obs, ver), want)
+
+
+def test_event_feature_batch_matches_one_at_a_time() -> None:
+    cfg = _cfg("time.years=3")
+    rec = _Recorder(cfg)
+    GYEModel(cfg, backend=rec).run()
+    ev = [o for o, _ in rec.seen if o.kind is DecisionKind.EVENT]
+    assert ev and any(o.flames_visible for o in ev) and any(o.warning for o in ev)
+    want = np.stack([event_from_obs(o) for o in ev])
+    np.testing.assert_array_equal(event_from_obs_batch(ev, range(len(ev))), want)
+    idx = list(range(len(ev)))[::-3]  # any subset, in any order
+    np.testing.assert_array_equal(event_from_obs_batch(ev, idx), want[idx])
+    assert event_from_obs_batch(ev, []).shape == (0, len(EVENT_FEATURES))
 
 
 def test_rl_fingerprints_are_pinned() -> None:
@@ -368,6 +507,49 @@ def test_run_episode_produces_consistent_samples() -> None:
         np.testing.assert_array_equal(s.adv, b[t].adv)
     assert sa["decisions"] == sum(len(s.a) for s in a.values())
     assert sa["unassigned_reward"] == 0.0
+
+
+def test_run_episode_with_human_anchor_and_device_resolution(
+    behavioral_model_dir: Path,
+) -> None:
+    from gye_abm.backends.anchor import HumanAnchor
+
+    cfg = _cfg()
+    pols = PolicySet.init(HIDDEN, seed=5)
+    kw = {"years": 1, "gamma_year": 0.97, "lam": 0.95, "reward_scale": 1e5, "kl_dollars": 1000.0}
+    a, sa = run_episode(
+        cfg,
+        pols,
+        world_seed=7,
+        sample_seed=2,
+        anchor=HumanAnchor.from_config(cfg, behavioral_model_dir, variant="mnl", lapse=1e-3),
+        **kw,
+    )
+    b, sb = run_episode(
+        cfg,
+        pols,
+        world_seed=7,
+        sample_seed=2,
+        anchor=HumanAnchor.from_config(cfg, behavioral_model_dir, variant="mnl", lapse=1e-3),
+        **kw,
+    )
+    assert sa == sb
+    assert sa["human_kl"] > 0.0
+    assert sa["unassigned_reward"] == 0.0
+    for t in a:
+        np.testing.assert_array_equal(a[t].adv, b[t].adv)
+        np.testing.assert_array_equal(a[t].ret, b[t].ret)
+
+    torch = pytest.importorskip("torch")
+    from gye_abm.rl.ppo import nets_from_policy, policy_from_nets, resolve_torch_device
+
+    assert resolve_torch_device("cpu") == torch.device("cpu")
+    dev = resolve_torch_device("auto")
+    assert dev.type in ("cpu", "cuda")
+    nets = nets_from_policy(pols)
+    exported = policy_from_nets(nets, HIDDEN, {})
+    for t in ("homeowner", "tourist"):
+        np.testing.assert_array_equal(exported[t].actor.layers[0][0], pols[t].actor.layers[0][0])
 
 
 def test_ppo_trains_and_saves_a_loadable_policy(tmp_path: Path) -> None:

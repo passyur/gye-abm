@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from gye_abm.grid import (
     GridConfig,
+    _shard,
     cell_dir,
     collect,
     lhs_values,
@@ -178,3 +179,27 @@ def test_bad_grids_are_rejected() -> None:
         _grid(tables=["regret"])
     with pytest.raises(ValidationError, match="lhs"):
         _grid(refit_behavioral=True)
+
+
+def test_auto_shard_uses_rank_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in (
+        "SLURM_ARRAY_TASK_ID",
+        "SLURM_ARRAY_TASK_COUNT",
+        "OMPI_COMM_WORLD_RANK",
+        "OMPI_COMM_WORLD_SIZE",
+        "PMI_RANK",
+        "PMI_SIZE",
+        "PMIX_RANK",
+        "MPICH_WORLD_SIZE",
+        "SLURM_PROCID",
+        "SLURM_NTASKS",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    assert _shard("auto") == (0, 1)
+    assert _shard("2/5") == (2, 5)
+    monkeypatch.setenv("OMPI_COMM_WORLD_RANK", "1")
+    monkeypatch.setenv("OMPI_COMM_WORLD_SIZE", "4")
+    assert _shard("auto") == (1, 4)
+    monkeypatch.setenv("SLURM_ARRAY_TASK_ID", "3")
+    monkeypatch.setenv("SLURM_ARRAY_TASK_COUNT", "8")
+    assert _shard("auto") == (3, 8)

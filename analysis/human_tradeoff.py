@@ -25,7 +25,6 @@ the synthetic survey.
 from __future__ import annotations
 
 import argparse
-import os
 import re
 from pathlib import Path
 
@@ -39,7 +38,7 @@ from matplotlib.ticker import MaxNLocator
 
 from gye_abm.metrics.reward import COMPONENTS
 from gye_abm.metrics.scorecard import ScorecardConfig, _world_cfg, load_scorecard_config
-from gye_abm.parallel import process_pool
+from gye_abm.parallel import available_cpus, configure_worker_threads, process_pool
 
 ANCHOR = "behavioral_mnl"
 PANELS = (
@@ -100,10 +99,9 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("runs/scorecard"))
     ap.add_argument("--seeds", type=int, default=30, help="Paired world seeds.")
     ap.add_argument("--first-seed", type=int, default=201, help="Never used in training.")
-    ap.add_argument("--jobs", type=int, default=os.cpu_count())
+    ap.add_argument("--jobs", type=int, default=available_cpus())
     args = ap.parse_args()
-    for v in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
-        os.environ.setdefault(v, "1")
+    configure_worker_threads()
 
     sc = load_scorecard_config(args.config)
     human = {lb: k for lb, s in sc.backends.items() if (k := strength(s.family)) is not None}

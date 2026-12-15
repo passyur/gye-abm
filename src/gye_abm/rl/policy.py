@@ -34,6 +34,8 @@ from gye_abm.render.rl_features import (
 
 TYPES = ("homeowner", "renter", "second_home", "tourist")
 NEG = np.float32(-1e9)
+_POLICY_CACHE_LIMIT = 32
+_POLICY_CACHE: dict[str, dict[str, np.ndarray]] = {}
 FRAMING = (
     "RL is a normative benchmark: it learns what is optimal under the reward, "
     "not what people do. Do not read it as a model of behavior."
@@ -206,8 +208,16 @@ class PolicySet:
                 f"this code renders {RL_RENDERER_VERSION} ({rl_fingerprint()}). Retrain it."
             )
         raw = (d / "policy.npz").read_bytes()
-        if hashlib.sha256(raw).hexdigest() != manifest["policy_sha256"]:
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest != manifest["policy_sha256"]:
             raise ValueError(f"policy.npz at {d} does not match its manifest hash")
-        with np.load(io.BytesIO(raw)) as z:
-            arrays = {k: z[k] for k in z.files}
+        arrays = _POLICY_CACHE.get(digest)
+        if arrays is None:
+            with np.load(io.BytesIO(raw)) as z:
+                arrays = {k: np.array(z[k], copy=True) for k in z.files}
+            for arr in arrays.values():
+                arr.flags.writeable = False
+            if len(_POLICY_CACHE) >= _POLICY_CACHE_LIMIT:
+                _POLICY_CACHE.clear()
+            _POLICY_CACHE[digest] = arrays
         return cls.from_arrays(arrays, tuple(manifest["hidden"]), manifest)

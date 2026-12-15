@@ -47,7 +47,7 @@ from gye_abm.render.features import (
     availability,
     blind_spots,
     cues_of,
-    event_from_obs,
+    event_from_obs_batch,
     mitigation_from_obs,
 )
 from gye_abm.render.yearly import insurance_from_obs, moving_from_obs
@@ -192,11 +192,49 @@ class BehavioralBackend(BaseBackend):
             if self._state_year != obs[ev[0]].year:
                 self._state.clear()
                 self._state_year = obs[ev[0]].year
-            X = np.stack([event_from_obs(obs[i]) for i in ev])
-            U = self._event_utilities(X)
-            mu, sigma = self._delay(X)
-            for j, i in enumerate(ev):
-                out[i] = self._event(obs[i], masks[i], U[j], float(mu[j]), sigma, rngs[i])
+            # Pre-classify: waiting ticks that do not escalate or hit their deadline never read
+            # event utilities or delay means, so skip feature building and model scoring for them.
+            u_indices: list[int] = []
+            u_pos: dict[int, int] = {}
+            eval_u_pos: list[int] = []
+            eval_pos: dict[int, int] = {}
+            for i in ev:
+                mask = masks[i]
+                if mask.allowed == (Action.NONE,):
+                    continue
+                o = obs[i]
+                key = (o.agent_id, o.year, o.event_index)
+                level = (int(o.warning), 2 if o.flames_visible else 1 if o.smoke_visible else 0)
+                st = self._state.get(key)
+                escalated = st is not None and (level[0] > st.level[0] or level[1] > st.level[1])
+                if st is None or (self.reevaluate and escalated):
+                    pos = len(u_indices)
+                    u_indices.append(i)
+                    u_pos[i] = pos
+                    eval_pos[i] = len(eval_u_pos)
+                    eval_u_pos.append(pos)
+                elif not (st.action in _STICKY and st.action in mask):
+                    now = (o.tick or 0) * o.tick_minutes
+                    if (
+                        now >= st.deadline - 0.5 * o.tick_minutes
+                        and availability(mask)[_EVAC_IDX].any()
+                    ):
+                        u_pos[i] = len(u_indices)
+                        u_indices.append(i)
+            U_sub = (
+                self._event_utilities(X_u := event_from_obs_batch(obs, u_indices))
+                if u_indices
+                else None
+            )
+            if eval_u_pos:
+                assert U_sub is not None
+                mu_sub, sigma = self._delay(X_u[eval_u_pos])
+            else:
+                mu_sub, sigma = None, 0.0
+            for i in ev:
+                u = U_sub[u_pos[i]] if (U_sub is not None and i in u_pos) else None
+                mu = float(mu_sub[eval_pos[i]]) if (mu_sub is not None and i in eval_pos) else 0.0
+                out[i] = self._event(obs[i], masks[i], u, mu, sigma, rngs[i])
         assert all(d is not None for d in out)
         return out  # type: ignore[return-value]
 
@@ -234,7 +272,7 @@ class BehavioralBackend(BaseBackend):
         self,
         o: Observation,
         mask: ActionMask,
-        u: np.ndarray,
+        u: np.ndarray | None,
         mu: float,
         sigma: float,
         rng: np.random.Generator,
@@ -243,7 +281,6 @@ class BehavioralBackend(BaseBackend):
         z = float(rng.standard_normal())
         if mask.allowed == (Action.NONE,):
             return Decision(Action.NONE)
-        avail = availability(mask)
         tick = o.tick or 0
         now = tick * o.tick_minutes
         key = (o.agent_id, o.year, o.event_index)
@@ -252,6 +289,8 @@ class BehavioralBackend(BaseBackend):
         escalated = st is not None and (level[0] > st.level[0] or level[1] > st.level[1])
 
         if st is None or (self.reevaluate and escalated):
+            assert u is not None
+            avail = availability(mask)
             V = np.where(avail, u, -np.inf)
             if not np.isfinite(V).any():  # GBT never saw any allowed class
                 V = np.where(avail, 0.0, -np.inf)
@@ -273,8 +312,10 @@ class BehavioralBackend(BaseBackend):
         if st.action in _STICKY and st.action in mask:
             return Decision(st.action)
         if now >= st.deadline - 0.5 * o.tick_minutes:  # leave at the nearest tick
+            avail = availability(mask)
             ev_avail = avail[_EVAC_IDX]
             if ev_avail.any():
+                assert u is not None
                 V = np.where(ev_avail, u[_EVAC_IDX], -np.inf)
                 if not np.isfinite(V).any():
                     V = np.where(ev_avail, 0.0, -np.inf)

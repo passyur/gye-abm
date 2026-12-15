@@ -7,6 +7,7 @@ and state, and the model rejects any decision outside the mask.
 
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 
@@ -139,6 +140,7 @@ class ActionMask:
         return np.array([a in self.allowed for a in ACTIONS_BY_KIND[self.kind]])
 
 
+@functools.lru_cache(maxsize=512)
 def build_mask(kind: DecisionKind, s: MaskState) -> ActionMask:
     t = s.agent_type
     if kind not in KINDS_BY_TYPE[t]:

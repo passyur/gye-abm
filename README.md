@@ -76,11 +76,29 @@ uv run gye-run -c configs/experiments/rl_small.yaml --out runs/rl
 uv run gye-run -c configs/policies/subsidy.yaml -o weather=dry -o time.years=30 --out runs
 ```
 
-Times above were measured before 14 December 2026. Evacuation rerouting, the largest cost in a
-Jackson run, is now a breadth-first search in place of networkx: Jackson batches run about 2.2x
-faster (108 runs: 138 s to 62 s on 14 cores), the made-up towns little faster. Results are the
-same to the bit: every output table of eight test setups and of those 108 runs matched, and
-`tests/test_world.py` checks the routes against networkx's, ties included.
+Times above were measured before 14 December 2026; Jackson runs are now 3-7x faster, with the
+same results to the bit. Two changes on that day:
+
+- Evacuation rerouting, the largest cost in a Jackson run, is a breadth-first search in place
+  of networkx. `tests/test_world.py` checks the routes against networkx's, ties included.
+- A speed pass over the event loop, fire spread, traffic, the behavioral and GBT models, the
+  RL features and the output summary. The loop now skips agents who have left, and the GBT
+  model predicts small batches on one thread. Inputs are also cached.
+
+| On 14 cores | Before | After both |
+|---|---|---|
+| Jackson grid, 108 runs | 138 s | 42 s |
+| One 10-year Jackson run, behavioral (MNL) | 21 s | 4 s |
+| One 10-year Jackson run, behavioral (GBT) | 44 s | 6 s |
+
+Every output table matched, decision logs included. That covers eight test setups (Jackson,
+the three made-up towns, the oracle, RL), the 108 runs, GBT, human-like RL and random runs, and
+a small scorecard (except its timing columns). Retrained RL policies match too.
+
+RL training still runs its updates on one CPU thread by default, so retraining reproduces the
+shipped policies. `--device auto|cuda|mps` in `train/train_rl.py` is opt-in; a GPU gives
+near-copies, not exact ones, and the device used is saved with the policy. On a cluster,
+`gye-grid --shard auto` reads the task number from Slurm or MPI.
 
 Config is plain YAML + pydantic. Defaults live in `src/gye_abm/config.py`;
 `configs/base.yaml` is generated from them (`make config`) and a test keeps the two

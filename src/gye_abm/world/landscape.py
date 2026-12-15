@@ -15,6 +15,7 @@ import json
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
@@ -445,14 +446,34 @@ def _finish(
     )
 
 
+_MAP_CACHE_LIMIT = 8
+_MAP_CACHE: dict[tuple[str, int, int], dict[str, np.ndarray]] = {}
+
+
+def _load_map_arrays(map_file: str) -> dict[str, np.ndarray]:
+    path = Path(map_file).resolve()
+    st = path.stat()
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    cached = _MAP_CACHE.get(key)
+    if cached is not None:
+        return cached
+    with np.load(path, allow_pickle=False) as z:
+        m = {k: np.array(z[k], copy=True) for k in z.files}
+    for arr in m.values():
+        arr.flags.writeable = False
+    if len(_MAP_CACHE) >= _MAP_CACHE_LIMIT:
+        _MAP_CACHE.clear()
+    _MAP_CACHE[key] = m
+    return m
+
+
 def _from_map(cfg: LandscapeConfig, fire: FireConfig, seed: int) -> Landscape:
     """A real place. Terrain, fuels, roads and building sites come from the file; the seed picks
     which building sites are used (when there are more than asked for), campgrounds, bottlenecks
     and the small moisture noise."""
     assert cfg.map_file is not None
     rng = np.random.default_rng(np.random.SeedSequence(entropy=seed, spawn_key=(1,)))
-    with np.load(cfg.map_file, allow_pickle=False) as z:
-        m = {k: z[k] for k in z.files}
+    m = _load_map_arrays(cfg.map_file)
     cell = float(json.loads(str(m["meta"]))["cell_m"])
     if m["fuel"].shape != (cfg.rows, cfg.cols) or cell != cfg.cell_size_m:
         raise ValueError(

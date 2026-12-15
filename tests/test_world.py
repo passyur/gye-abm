@@ -11,6 +11,7 @@ from gye_abm.world.fire import BURNING, UNBURNED, CAFireModel, mitigation_multip
 from gye_abm.world.landscape import FUEL, generate_landscape
 from gye_abm.world.render import simulate_frames, write_gif
 from gye_abm.world.roads import RoadNetwork
+from gye_abm.world.traffic import Traffic
 from tests.conftest import CONFIGS, SMALL, small_config
 
 TEMPLATES = ["valley_town", "resort_corridor", "park_edge_campground"]
@@ -224,3 +225,43 @@ def test_reroutes_match_networkx_exactly(land_name: str) -> None:
         assert set(parent) == set(want)
         for n in nodes[:: max(1, len(nodes) // 400)].tolist() + roads.exits:
             assert roads.path_from(parent, int(n)) == want.get(int(n), [])
+
+
+def test_traffic_active_list_stays_in_step_with_vehicles() -> None:
+    """Traffic keeps its own list of cars still on the road; it must always equal the cars
+    that are not done, through exits, queues, reroutes, entrapment and clear_vehicles()."""
+    cfg = small_config()
+    land = generate_landscape(cfg.landscape, cfg.fire, seed=3)
+    roads = land.roads
+    tr = Traffic(roads, cfg.event.vehicle_speed_cells)
+    rng = np.random.default_rng(0)
+    nodes = np.array(sorted(roads.graph.nodes))
+    burning = np.zeros(land.shape[0] * land.shape[1], bool)
+
+    def check() -> None:
+        assert tr.active == [v for v in tr.vehicles if not v.done]
+        assert tr.has_active == bool(tr.active)
+
+    queued = entrapped = 0
+    for ticks in (3, 120):  # clear mid-flight first, then run until the road is empty
+        start = int(rng.choice(nodes))
+        for i in range(150):  # one jammed origin, so cars queue at edge capacity
+            tr.add(i, roads.path_to(start, roads.exits[0]), tick=1)
+        for i, s0 in enumerate(rng.choice(nodes, 60).tolist()):
+            tr.add(200 + i, roads.path_to(int(s0), roads.exits[i % len(roads.exits)]), tick=1)
+        tr.add(999, [], tick=1)  # no route: entrapped at once
+        check()
+        for tick in range(1, ticks):
+            if tick % 3 == 0:  # fire on a few road cells (reroutes) and under some cars
+                burning[rng.choice(nodes, 15)] = True
+                burning[[v.path[v.pos] for v in tr.active[::7]]] = True
+            st = tr.step(tick, burning)
+            queued += st.queued
+            entrapped += len(st.entrapped)
+            check()
+        assert tr.has_active == (ticks == 3)
+        tr.clear_vehicles()
+        check()
+        assert tr.vehicles == [] and not tr.has_active
+        burning[:] = False
+    assert queued and entrapped

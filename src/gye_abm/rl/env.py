@@ -131,6 +131,7 @@ class GYEParallelEnv(ParallelEnv):
         self._batch_masks: list[ActionMask] = []
         self._batch_obs: list[Observation] = []
         self._by_name: dict[str, Household] = {}
+        self._name_cache: dict[int, str] = {}
         self.unassigned_reward = 0.0
         self.done = True
 
@@ -162,6 +163,7 @@ class GYEParallelEnv(ParallelEnv):
         self.model = GYEModel(cfg, backend=self._bridge)
         self.model.reward.track_agents = True
         self.possible_agents, self.agents, self._by_name = [], [], {}
+        self._name_cache = {}
         self.unassigned_reward = 0.0
         self.done = False
         self._thread = threading.Thread(
@@ -205,8 +207,22 @@ class GYEParallelEnv(ParallelEnv):
 
     def _live(self) -> dict[str, Household]:
         m = self.model
-        agents = [m.residents[s] for s in sorted(m.residents)] + list(m.tourists)
-        return {agent_name(a.agent_type, a.unique_id): a for a in agents}
+        cache = self._name_cache
+        out: dict[str, Household] = {}
+        for s in sorted(m.residents):
+            a = m.residents[s]
+            uid = a.unique_id
+            name = cache.get(uid)
+            if name is None:
+                name = cache[uid] = agent_name(a.agent_type, uid)
+            out[name] = a
+        for a in m.tourists:
+            uid = a.unique_id
+            name = cache.get(uid)
+            if name is None:
+                name = cache[uid] = agent_name(a.agent_type, uid)
+            out[name] = a
+        return out
 
     def _sync(
         self,

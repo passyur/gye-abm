@@ -20,6 +20,7 @@ from typing import Any
 
 from gye_abm.config import Config, load_config
 from gye_abm.manifest import build_manifest, write_manifest
+from gye_abm.parallel import configure_worker_threads
 
 log = logging.getLogger("gye_abm")
 
@@ -121,6 +122,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--noop", action="store_true", help="Write the manifest and exit")
     ap.add_argument("--log-level", default="INFO")
     args = ap.parse_args(argv)
+    configure_worker_threads()
     setup_logging(args.log_level)
     cfg = load_config(args.config, args.overrides)
     run(cfg, args.out, noop=args.noop, run_id=args.run_id)

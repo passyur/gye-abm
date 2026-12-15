@@ -36,6 +36,7 @@ from gye_abm.metrics.quality import (
     flips,
     summarize,
 )
+from gye_abm.parallel import configure_worker_threads
 
 log = logging.getLogger("decision_quality")
 WORLD = ["configs/experiments/rl_small.yaml"]
@@ -160,6 +161,7 @@ def main() -> None:
     )
     ap.add_argument("--out", type=Path, default=Path("runs/quality"))
     args = ap.parse_args()
+    configure_worker_threads()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     args.out.mkdir(parents=True, exist_ok=True)
