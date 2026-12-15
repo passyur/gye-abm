@@ -273,7 +273,7 @@ def test_rationale_is_logged_never_used(tmp_path: Path) -> None:
 
 
 def test_cached_rerun_makes_zero_model_calls(tmp_path: Path) -> None:
-    """M6 acceptance (with the mock model; the real-model run is in the README)."""
+    """M6 acceptance (with the mock model; the real-model run is in docs/how_it_works.md)."""
     out = []
     for _ in range(2):
         m = GYEModel(_sim_cfg(tmp_path))

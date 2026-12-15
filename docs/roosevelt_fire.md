@@ -2,7 +2,7 @@
 
 `fit/prepare_roosevelt.py` builds `configs/validation/roosevelt_sept23.npz` from the files below.
 `analysis/roosevelt.py` runs the model's fire on it; the plan is `analysis/plan_roosevelt.md` and the
-results are in the README under "Check: fire spread against the Roosevelt Fire".
+results are in [results.md](results.md#check-fire-spread-against-the-roosevelt-fire).
 
 ## The fire
 
