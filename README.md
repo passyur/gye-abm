@@ -109,7 +109,7 @@ values and newer models are opt-in:
 
 ## Commands
 
-Times were measured before the December 2026 speed-up; Jackson runs are now 3–7 times faster.
+Times are rough, from a 14-core laptop.
 
 ```bash
 # Spec acceptance checks
@@ -162,21 +162,8 @@ make blowups              # Jackson with fitted runs at q/2, q and 2q (~1.5 h) -
 On a cluster, `hpc/` has Slurm scripts (never yet run on one), and `gye-grid --shard auto` reads the task
 number from Slurm or MPI.
 
-## Performance
-
-On 14 cores, after the December 2026 speed-up:
-
-| | Before | After |
-|---|---|---|
-| Jackson grid, 108 runs | 138 s | 42 s |
-| One 10-year Jackson run, behavioral (MNL) | 21 s | 4 s |
-| One 10-year Jackson run, behavioral (GBT) | 44 s | 6 s |
-
-Every output table matched bit for bit, decision logs included. That held across eight reference setups,
-the 108 runs, GBT, human-like RL and random runs, and a small scorecard. Retrained RL policies matched too.
-RL training runs its updates on one CPU thread by default, so retraining reproduces the shipped policies.
-`--device auto|cuda|mps` in `train/train_rl.py` is opt-in. A GPU gives near-copies, not exact ones, and
-the device used is saved with the policy.
+RL training runs on one CPU thread by default, so retraining reproduces the shipped policies;
+`--device auto|cuda|mps` in `train/train_rl.py` is opt-in and gives near-copies, not exact ones.
 
 ## Still open from the spec
 
